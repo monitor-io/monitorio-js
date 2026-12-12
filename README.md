@@ -1,6 +1,6 @@
 # Monitorio JavaScript SDK (`@monitorio/sdk`)
 
-![Tests](https://github.com/cronitorio/cronitor-js/workflows/Node.js%20CI/badge.svg)
+![Tests](https://github.com/monitor-io/monitorio-js/workflows/Node.js%20CI/badge.svg)
 
 [Monitorio](https://monitor.io) (formerly Cronitor) provides end-to-end monitoring for background jobs, websites, APIs, error tracking, and anything else that can send or receive an HTTP request. This library provides convenient access to the Monitorio API from applications written in JavaScript and TypeScript. See our [API docs](https://monitor.io/docs/api) for detailed references on configuring monitors and sending telemetry pings.
 
@@ -579,5 +579,5 @@ Make your change. Add tests for your change. Make the tests pass:
     npm test
 
 
-Push to your fork and [submit a pull request]( https://github.com/cronitorio/cronitor-js/compare/)
+Push to your fork and [submit a pull request]( https://github.com/monitor-io/monitorio-js/compare/)
 

@@ -1,5 +1,5 @@
 // Type definitions for @monitorio/sdk
-// Project: https://github.com/cronitorio/cronitor-js
+// Project: https://github.com/monitor-io/monitorio-js
 // Definitions by: Monitorio <https://monitor.io>
 
 /// <reference types="node" />
