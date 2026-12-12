@@ -151,7 +151,7 @@ jobs:
           node smoke.js
 
   bun:
-    # Runs real Bun.cron jobs through cronitor.wraps(Bun).
+    # Runs real Bun.cron jobs through monitorio.wraps(Bun).
 
     runs-on: ubuntu-latest
     timeout-minutes: 10

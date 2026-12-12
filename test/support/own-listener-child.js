@@ -13,7 +13,7 @@ if (mode === 'on-before') register('on');
 if (mode === 'once-before') register('once');
 if (mode === 'prepend-once-before') register('prependOnceListener');
 if (variant === 'sdk') {
-    require(path.join(__dirname, '..', '..', 'lib', 'cronitor.js'))({ ingestKey: 'a'.repeat(32), ingestUrl, breadcrumbs: false, dedupe: false });
+    require(path.join(__dirname, '..', '..', 'lib', 'monitorio.js'))({ ingestKey: 'a'.repeat(32), ingestUrl, breadcrumbs: false, dedupe: false });
 }
 if (mode === 'on-after') register('on');
 if (mode === 'once-after') register('once');

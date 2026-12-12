@@ -19,7 +19,7 @@ const server = Bun.serve({
     },
 });
 
-const cronitor = require('../../lib/cronitor')('api_key', {
+const monitorio = require('../../lib/monitorio')('api_key', {
     ingestKey: '0'.repeat(32),
     ingestUrl: `http://127.0.0.1:${server.port}`,
 });
@@ -35,13 +35,13 @@ async function waitFor(expected, timeoutMs) {
 
 (async () => {
     const nativeCron = Bun.cron;
-    cronitor.wraps(Bun);
+    monitorio.wraps(Bun);
     assert.notStrictEqual(Bun.cron, nativeCron, 'Bun.cron is replaced');
     assert.ok(Bun.cron.parse('* * * * *') instanceof Date, 'Bun.cron.parse still works');
 
     const worker = {
-        scheduled: cronitor.wrap(async function exportedJob(controller) {
-            cronitor.captureMessage('export is slow', { level: 'warning' });
+        scheduled: monitorio.wrap(async function exportedJob(controller) {
+            monitorio.captureMessage('export is slow', { level: 'warning' });
             return controller.cron;
         }),
     };
@@ -49,7 +49,7 @@ async function waitFor(expected, timeoutMs) {
     await waitFor(['exportedJob:run', 'exportedJob:complete'], 5000);
 
     // The message captured inside the job reaches the collector with the monitor of that job.
-    await cronitor.flush();
+    await monitorio.flush();
     const messages = events.filter((event) => event.message);
     assert.strictEqual(messages.length, 1, `one message event, received ${JSON.stringify(events)}`);
     assert.strictEqual(messages[0].message.formatted, 'export is slow');

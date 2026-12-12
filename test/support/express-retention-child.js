@@ -5,7 +5,7 @@
 const express = require('express');
 const http = require('http');
 const zlib = require('zlib');
-const Cronitor = require('../../lib/cronitor');
+const Monitorio = require('../../lib/monitorio');
 
 const BODY_BYTES = 2 * 1024 * 1024;
 
@@ -43,7 +43,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function main() {
     const sink = await startSink();
-    const cronitor = Cronitor({
+    const monitorio = Monitorio({
         ingestKey: 'a'.repeat(32),
         ingestUrl: `http://127.0.0.1:${sink.server.address().port}`,
         breadcrumbs: false,
@@ -61,7 +61,7 @@ async function main() {
             timers.push(setInterval(() => {
                 if (failNow) {
                     failNow = false;
-                    cronitor.captureException(new Error('cache refresh failed'));
+                    monitorio.captureException(new Error('cache refresh failed'));
                 }
             }, 20));
         }
@@ -72,7 +72,7 @@ async function main() {
         }
         res.json({ bytes: req.body.blob.length });
     });
-    cronitor.setupExpressErrorHandler(app);
+    monitorio.setupExpressErrorHandler(app);
 
     const server = app.listen(0, '127.0.0.1');
     await new Promise((resolve) => server.once('listening', resolve));
@@ -94,7 +94,7 @@ async function main() {
 
     failNow = true;
     await sleep(100);
-    await cronitor.flush(3000);
+    await monitorio.flush(3000);
 
     timers.forEach(clearInterval);
     server.close();

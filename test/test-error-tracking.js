@@ -3,7 +3,7 @@ const http = require('http');
 const nock = require('nock');
 const util = require('util');
 const zlib = require('zlib');
-const Cronitor = require('../lib/cronitor');
+const Monitorio = require('../lib/monitorio');
 const Monitor = require('../lib/monitor');
 const Event = require('../lib/event');
 const ingest = require('../lib/ingest');
@@ -85,7 +85,7 @@ describe('Error Tracking', () => {
                     return [200, {}];
                 });
 
-            const client = Cronitor('secret_api_key', {
+            const client = Monitorio('secret_api_key', {
                 ingestKey: 'ing_abc123',
                 ingestUrl: 'https://ingest.example.com',
                 release: '2.7.0',
@@ -135,10 +135,10 @@ describe('Error Tracking', () => {
 
             process.env.CRONITOR_INGEST_KEY = 'key_from_env';
             try {
-                const fromEnv = Cronitor('api_key');
+                const fromEnv = Monitorio('api_key');
                 fromEnv.captureMessage('env');
                 await fromEnv.flush();
-                const fromOption = Cronitor('api_key', { ingestKey: 'key_from_option' });
+                const fromOption = Monitorio('api_key', { ingestKey: 'key_from_option' });
                 fromOption.captureMessage('option');
                 await fromOption.flush();
             } finally {
@@ -154,9 +154,9 @@ describe('Error Tracking', () => {
             console.error = (...args) => { messages.push(util.format(...args)); };
             process.env.CRONITOR_DSN = 'https://ing_env@cronitor.link/1';
             try {
-                expect(Cronitor('api_key_only').captureMessage('hello')).to.be.null;
-                expect(Cronitor('api_key_only', { dsn: 'https://ing_opt@cronitor.link/1' }).captureMessage('hello')).to.be.null;
-                const dsnAsKey = Cronitor('api_key_only', { ingestKey: 'https://ing_opt@cronitor.link/1' });
+                expect(Monitorio('api_key_only').captureMessage('hello')).to.be.null;
+                expect(Monitorio('api_key_only', { dsn: 'https://ing_opt@cronitor.link/1' }).captureMessage('hello')).to.be.null;
+                const dsnAsKey = Monitorio('api_key_only', { ingestKey: 'https://ing_opt@cronitor.link/1' });
                 expect(dsnAsKey.captureException(new Error('boom'))).to.be.null;
             } finally {
                 delete process.env.CRONITOR_DSN;
@@ -170,7 +170,7 @@ describe('Error Tracking', () => {
                 .post('/e')
                 .reply(429, {}, { 'Retry-After': '30' });
 
-            const client = Cronitor('api_key', { ingestKey: 'ing_key' });
+            const client = Monitorio('api_key', { ingestKey: 'ing_key' });
             const firstId = client.captureMessage('first');
             expect(firstId).to.be.a('string');
             expect(await client.flush()).to.be.true;
@@ -187,7 +187,7 @@ describe('Error Tracking', () => {
             let queued = 0;
             let client;
             try {
-                client = Cronitor('api_key', { ingestKey: 'ing_key' });
+                client = Monitorio('api_key', { ingestKey: 'ing_key' });
                 for (let i = 0; i < 70; i++) {
                     if (client.captureMessage(`burst ${i}`)) queued += 1;
                 }
@@ -208,7 +208,7 @@ describe('Error Tracking', () => {
             const originalWarn = console.warn;
             console.warn = (...args) => { lines.push(util.format(...args)); };
             try {
-                const client = Cronitor('api_key', { ingestKey: 'ing_key', ingestTimeout: 30 });
+                const client = Monitorio('api_key', { ingestKey: 'ing_key', ingestTimeout: 30 });
                 client.captureMessage('slow collector');
                 await client.flush(250);
             } finally {
@@ -216,7 +216,7 @@ describe('Error Tracking', () => {
             }
 
             expect(lines).to.deep.equal([
-                'Cronitor could not send an envelope to https://monitor.io/e: ECONNABORTED timeout of 30ms exceeded',
+                'Monitorio could not send an envelope to https://monitor.io/e: ECONNABORTED timeout of 30ms exceeded',
             ]);
         });
 
@@ -232,7 +232,7 @@ describe('Error Tracking', () => {
             const originalWarn = console.warn;
             console.warn = (...args) => { lines.push(util.format(...args)); };
             try {
-                const client = Cronitor('api_key', { ingestKey: 'ing_key' });
+                const client = Monitorio('api_key', { ingestKey: 'ing_key' });
                 for (let i = 0; i < 5; i++) {
                     client.captureMessage(`send ${i}`);
                     await client.flush();
@@ -242,8 +242,8 @@ describe('Error Tracking', () => {
             }
 
             expect(lines).to.deep.equal([
-                'Cronitor could not send an envelope to https://monitor.io/e: ECONNRESET socket hang up',
-                'Cronitor rejected an envelope with HTTP 503.',
+                'Monitorio could not send an envelope to https://monitor.io/e: ECONNRESET socket hang up',
+                'Monitorio rejected an envelope with HTTP 503.',
             ]);
         });
 
@@ -254,7 +254,7 @@ describe('Error Tracking', () => {
             const originalWarn = console.warn;
             console.warn = () => undefined;
             try {
-                const client = Cronitor('api_key', { ingestKey: 'ing_key' });
+                const client = Monitorio('api_key', { ingestKey: 'ing_key' });
                 client.captureMessage('redirected');
                 await client.flush();
             } finally {
@@ -271,7 +271,7 @@ describe('Error Tracking', () => {
             const originalWarn = console.warn;
             console.warn = (...args) => { lines.push(util.format(...args)); };
             try {
-                const client = Cronitor('api_key', { ingestKey: 'ing_key' });
+                const client = Monitorio('api_key', { ingestKey: 'ing_key' });
                 client.captureMessage('first');
                 await client.flush();
                 client.captureMessage('second');
@@ -297,7 +297,7 @@ describe('Error Tracking', () => {
             console.error = record;
             console.log = record;
             try {
-                const client = Cronitor('secret_api_key', { ingestKey: 'ing_secret_key' });
+                const client = Monitorio('secret_api_key', { ingestKey: 'ing_secret_key' });
                 client.captureMessage('collector is down');
                 await client.flush();
             } finally {
@@ -305,7 +305,7 @@ describe('Error Tracking', () => {
             }
 
             expect(lines).to.deep.equal([
-                'Cronitor could not send an envelope to https://monitor.io/e: ECONNREFUSED connect ECONNREFUSED 127.0.0.1:443',
+                'Monitorio could not send an envelope to https://monitor.io/e: ECONNREFUSED connect ECONNREFUSED 127.0.0.1:443',
             ]);
         });
     });
@@ -363,7 +363,7 @@ describe('Error Tracking', () => {
             nock.enableNetConnect('127.0.0.1');
             const endless = await startEndlessServer();
             try {
-                const client = Cronitor({ ingestKey: 'ing_key', ingestUrl: endless.baseUrl, breadcrumbs: false });
+                const client = Monitorio({ ingestKey: 'ing_key', ingestUrl: endless.baseUrl, breadcrumbs: false });
                 const lines = await silenced(async () => {
                     client.captureMessage('to a host that does not stop talking');
                     expect(await client.flush(15000)).to.equal(true);
@@ -384,7 +384,7 @@ describe('Error Tracking', () => {
             nock.enableNetConnect('127.0.0.1');
             const endless = await startEndlessServer();
             try {
-                const client = Cronitor('api_key', { ingestUrl: endless.baseUrl });
+                const client = Monitorio('api_key', { ingestUrl: endless.baseUrl });
                 let sent;
                 const lines = await silenced(async () => {
                     sent = await new client.Monitor('a-job').ping({ state: 'run' });
@@ -395,7 +395,7 @@ describe('Error Tracking', () => {
                 expect(request.written).to.be.below(TOTAL / 2);
                 expect(sent).to.equal(false);
                 expect(lines).to.have.lengthOf(1);
-                expect(lines[0]).to.include('Cronitor ping for monitor a-job failed').and.include('maxContentLength');
+                expect(lines[0]).to.include('Monitorio ping for monitor a-job failed').and.include('maxContentLength');
                 expect(lines[0]).to.not.include('api_key');
             } finally {
                 await endless.close();
@@ -413,7 +413,7 @@ describe('Error Tracking', () => {
                     return {};
                 });
 
-            const client = Cronitor('api_key', {
+            const client = Monitorio('api_key', {
                 ingestKey: 'ing_key',
                 environment: 'staging',
             });
@@ -475,7 +475,7 @@ describe('Error Tracking', () => {
 
         it('sends the members of an aggregate error ahead of it, within the cap on values', async () => {
             const events = collectEvents(2);
-            const client = Cronitor('api_key', { ingestKey: 'ing_key' });
+            const client = Monitorio('api_key', { ingestKey: 'ing_key' });
 
             const first = new TypeError('member one', { cause: new Error('root of one') });
             client.captureException(new AggregateError([first, new RangeError('member two')], 'batch failed'));
@@ -499,7 +499,7 @@ describe('Error Tracking', () => {
 
         it('returns null when the error is missing and sends a synthetic exception for a non-Error value', async () => {
             const events = collectEvents(1);
-            const client = Cronitor('api_key', { ingestKey: 'ing_key' });
+            const client = Monitorio('api_key', { ingestKey: 'ing_key' });
             expect(client.captureException()).to.be.null;
             expect(client.captureException(null)).to.be.null;
             expect(client.captureException({ code: 5 })).to.be.a('string');
@@ -515,7 +515,7 @@ describe('Error Tracking', () => {
         it('caps fingerprint, release, environment and exception type', async () => {
             const events = collectEvents(2);
             const big = 'x'.repeat(2 * 1024 * 1024);
-            const client = Cronitor('api_key', {
+            const client = Monitorio('api_key', {
                 ingestKey: 'ing_key',
                 release: big,
                 environment: big,
@@ -626,11 +626,11 @@ describe('Error Tracking', () => {
             const events = collectEvents(4);
             const helper = (client, text) => client.captureMessage(text, { level: 'warning' });
 
-            const byDefault = Cronitor('api_key', { ingestKey: 'ing_key', dedupe: false });
+            const byDefault = Monitorio('api_key', { ingestKey: 'ing_key', dedupe: false });
             helper(byDefault, 'disk usage above 90%');
             (function otherCallSite() { byDefault.captureMessage('disk usage above 90%', { level: 'warning' }); })();
             await byDefault.flush();
-            const withStack = Cronitor('api_key', { ingestKey: 'ing_key', dedupe: false, attachStacktrace: true });
+            const withStack = Monitorio('api_key', { ingestKey: 'ing_key', dedupe: false, attachStacktrace: true });
             helper(withStack, 'disk usage above 90%');
             helper(withStack, 'cache warm-up skipped');
             await withStack.flush();
@@ -658,7 +658,7 @@ describe('Error Tracking', () => {
                     return {};
                 });
 
-            const client = Cronitor('api_key', {
+            const client = Monitorio('api_key', {
                 ingestKey: 'ing_key',
                 environment: 'production',
                 attachStacktrace: false,
@@ -688,7 +688,7 @@ describe('Error Tracking', () => {
 
     describe('Monitor-bound capture', () => {
         it('returns null instead of throwing when options accessors throw', () => {
-            const client = Cronitor('api_key', { ingestKey: 'ing_key' });
+            const client = Monitorio('api_key', { ingestKey: 'ing_key' });
             const monitor = new client.Monitor('my-job');
             const badOpts = {};
             Object.defineProperty(badOpts, 'tags', {
@@ -722,7 +722,7 @@ describe('Error Tracking', () => {
                     return {};
                 });
 
-            const client = Cronitor('api_key', { ingestKey: 'ing_key' });
+            const client = Monitorio('api_key', { ingestKey: 'ing_key' });
             const boom = new Error('sync failure');
             const wrapped = client.wrap('sync-job', () => {
                 throw boom;
@@ -738,7 +738,7 @@ describe('Error Tracking', () => {
             expect(event.tags['cronitor.monitor']).to.eq('sync-job');
             expect(event.tags['cronitor.series']).to.be.a('string').with.lengthOf(8);
             expect(event.exception.values[0].mechanism).to.deep.equal({
-                type: 'cronitor.wrap',
+                type: 'monitorio.wrap',
                 handled: false,
             });
         });
@@ -750,13 +750,13 @@ describe('Error Tracking', () => {
                 .query(true)
                 .times(6)
                 .reply(function (uri) {
-                    const params = new URL(uri, 'https://cronitor.link').searchParams;
+                    const params = new URL(uri, 'https://ingest.monitor.io').searchParams;
                     if (params.get('state') === 'fail') failSeries.push(params.get('series'));
                     return [200, 'ok'];
                 });
             const events = collectEvents(3);
 
-            const client = Cronitor('api_key', { ingestKey: 'ing_key' });
+            const client = Monitorio('api_key', { ingestKey: 'ing_key' });
             function importRows() { throw new Error('nightly import failed'); }
             const job = client.wrap('repeat-job', async () => importRows(), { rethrow: false });
             for (let run = 0; run < 3; run += 1) {
@@ -773,7 +773,7 @@ describe('Error Tracking', () => {
             nock('https://ingest.monitor.io').get('/ping/api_key/one-run-job').query(true).times(2).reply(200, 'ok');
             const events = collectEvents(2);
 
-            const client = Cronitor('api_key', { ingestKey: 'ing_key' });
+            const client = Monitorio('api_key', { ingestKey: 'ing_key' });
             const ids = [];
             await client.wrap('one-run-job', async () => {
                 for (let i = 0; i < 2; i += 1) {
@@ -802,7 +802,7 @@ describe('Error Tracking', () => {
                     return {};
                 });
 
-            const client = Cronitor('api_key', { ingestKey: 'ing_key' });
+            const client = Monitorio('api_key', { ingestKey: 'ing_key' });
             const boom = new Error('async failure');
             const wrapped = client.wrap('async-job', async () => {
                 throw boom;
@@ -825,7 +825,7 @@ describe('Error Tracking', () => {
         it('does not let a failure escape from a job scheduled through wraps()', async () => {
             nock('https://ingest.monitor.io').get('/ping/api_key/scheduled-job').query(true).times(2).reply(200, 'ok');
 
-            const client = Cronitor('api_key');
+            const client = Monitorio('api_key');
             let scheduled = null;
             client.wraps({ schedule: (schedule, job) => { scheduled = job; } });
             client.schedule('scheduled-job', '* * * * *', () => { throw new Error('job failed'); });
@@ -847,7 +847,7 @@ describe('Error Tracking', () => {
                     });
             });
 
-            const client = Cronitor('api_key');
+            const client = Monitorio('api_key');
             client.wraps(require('cron'));
             let runs = 0;
             const job = client.job('cron-job', '0 0 1 1 *', () => { runs += 1; });
@@ -870,7 +870,7 @@ describe('Error Tracking', () => {
                 .delay(50)
                 .reply(200, {});
 
-            const client = Cronitor('api_key', { ingestKey: 'ing_key' });
+            const client = Monitorio('api_key', { ingestKey: 'ing_key' });
             const wrapped = client.wrap('short-lived-job', () => {
                 throw new Error('last thing this process does');
             });
@@ -890,7 +890,7 @@ describe('Error Tracking', () => {
                     return {};
                 });
 
-            const client = Cronitor('api_key', { ingestKey: 'ing_key', dedupe: false });
+            const client = Monitorio('api_key', { ingestKey: 'ing_key', dedupe: false });
             const boom = new Error('fails in the inner job');
             const inner = client.wrap('inner-job', () => { throw boom; });
             const outer = client.wrap('outer-job', () => inner());
@@ -923,7 +923,7 @@ describe('Error Tracking', () => {
                     return {};
                 });
 
-            const client = Cronitor('api_key', { ingestKey: 'ing_key' });
+            const client = Monitorio('api_key', { ingestKey: 'ing_key' });
             const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
             const slow = client.wrap('slow-job', async () => {
                 await pause(30);
@@ -951,25 +951,25 @@ describe('Error Tracking', () => {
             const events = collectEvents(1);
             nock('https://ingest.monitor.io').get('/ping/api_key/frames-job').query(true).times(2).reply(200, 'ok');
 
-            const client = Cronitor('api_key', { ingestKey: 'ing_key' });
+            const client = Monitorio('api_key', { ingestKey: 'ing_key' });
             await client.wrap('frames-job', () => { throw new Error('from the job'); }, { rethrow: false })();
 
             const files = events[0].exception.values[0].stacktrace.frames.map((frame) => frame.abs_path);
             expect(files).to.include(__filename);
-            expect(files).to.not.include(require.resolve('../lib/cronitor'));
+            expect(files).to.not.include(require.resolve('../lib/monitorio'));
         });
 
         it('captures a wrapped function that rejects with a non-Error value', async () => {
             const events = collectEvents(2);
             nock('https://ingest.monitor.io').get('/ping/api_key/string-job').query(true).times(4).reply(200, 'ok');
 
-            const client = Cronitor('api_key', { ingestKey: 'ing_key' });
+            const client = Monitorio('api_key', { ingestKey: 'ing_key' });
             await client.wrap('string-job', () => Promise.reject('disk full'), { rethrow: false })();
             await client.wrap('string-job', () => Promise.reject(), { rethrow: false })();
 
             expect(events.map((event) => event.exception.values.map(({ type, value, mechanism }) => ({ type, value, mechanism })))).to.deep.equal([
-                [{ type: 'Error', value: 'disk full', mechanism: { type: 'cronitor.wrap', handled: false, synthetic: true } }],
-                [{ type: 'Error', value: 'undefined', mechanism: { type: 'cronitor.wrap', handled: false, synthetic: true } }],
+                [{ type: 'Error', value: 'disk full', mechanism: { type: 'monitorio.wrap', handled: false, synthetic: true } }],
+                [{ type: 'Error', value: 'undefined', mechanism: { type: 'monitorio.wrap', handled: false, synthetic: true } }],
             ]);
             expect(events[0].exception.values[0].stacktrace.frames).to.be.an('array').and.not.empty;
         });
@@ -985,7 +985,7 @@ describe('Error Tracking', () => {
                 .post('/e')
                 .reply(200, {});
 
-            const client = Cronitor('api_key', { ingestKey: 'ing_key' });
+            const client = Monitorio('api_key', { ingestKey: 'ing_key' });
             const boom = new Error('no capture');
             const wrapped = client.wrap('opt-out-job', () => {
                 throw boom;
@@ -1007,7 +1007,7 @@ describe('Error Tracking', () => {
                 .post('/e')
                 .reply(200, {});
 
-            const client = Cronitor('api_key', {
+            const client = Monitorio('api_key', {
                 ingestKey: 'ing_key',
                 captureExceptions: false,
             });
@@ -1033,7 +1033,7 @@ describe('Error Tracking', () => {
             console.error = function () { messages.push(Array.from(arguments).join(' ')); };
 
             try {
-                const client = Cronitor('api_key');
+                const client = Monitorio('api_key');
                 const boom = new Error('no ingest key');
                 const wrapped = client.wrap('no-key-job', () => { throw boom; }, { rethrow: false });
                 await wrapped();
@@ -1052,7 +1052,7 @@ describe('Error Tracking', () => {
                 .delay(250)
                 .reply(200, {});
 
-            const client = Cronitor('api_key', { ingestKey: 'ing_key' });
+            const client = Monitorio('api_key', { ingestKey: 'ing_key' });
             client.captureMessage('slow envelope');
 
             const drained = await client.flush(30);
@@ -1065,14 +1065,14 @@ describe('Error Tracking', () => {
 
     describe('ErrorApp & ErrorGroup REST API', () => {
         it('supports ErrorApp CRUD and rotateKey', async () => {
-            const client = Cronitor('api_key_rest');
+            const client = Monitorio('api_key_rest');
 
             const createScope = nock('https://monitor.io')
                 .post('/api/error-apps', { name: 'Billing API' })
                 .reply(200, {
                     key: 'app_123',
                     name: 'Billing API',
-                    ingest_key: 'ing_1', ingest_url: 'https://cronitor.link',
+                    ingest_key: 'ing_1', ingest_url: 'https://ingest.monitor.io',
                 });
 
             const app = await client.ErrorApp.create({ name: 'Billing API' });
@@ -1092,7 +1092,7 @@ describe('Error Tracking', () => {
 
             const updateScope = nock('https://monitor.io')
                 .patch('/api/error-apps/app_123', { name: 'Payments API' })
-                .reply(200, { key: 'app_123', name: 'Payments API', ingest_key: 'ing_1', ingest_url: 'https://cronitor.link' });
+                .reply(200, { key: 'app_123', name: 'Payments API', ingest_key: 'ing_1', ingest_url: 'https://ingest.monitor.io' });
 
             await app.update({ name: 'Payments API' });
             expect(updateScope.isDone()).to.be.true;
@@ -1100,7 +1100,7 @@ describe('Error Tracking', () => {
 
             const rotateScope = nock('https://monitor.io')
                 .post('/api/error-apps/app_123/rotate-key')
-                .reply(200, { key: 'app_123', name: 'Payments API', ingest_key: 'ing_2', ingest_url: 'https://cronitor.link' });
+                .reply(200, { key: 'app_123', name: 'Payments API', ingest_key: 'ing_2', ingest_url: 'https://ingest.monitor.io' });
 
             const rotated = await app.rotateKey();
             expect(rotateScope.isDone()).to.be.true;
@@ -1120,7 +1120,7 @@ describe('Error Tracking', () => {
                 .get('/api/error-apps/missing')
                 .reply(404, { detail: 'Not found' });
 
-            const client = Cronitor('api_key_rest');
+            const client = Monitorio('api_key_rest');
             const app = new client.ErrorApp('missing');
             let caught = null;
             try {
@@ -1128,11 +1128,11 @@ describe('Error Tracking', () => {
             } catch (err) {
                 caught = err;
             }
-            expect(caught).to.be.instanceOf(Cronitor.ErrorAppNotFound);
+            expect(caught).to.be.instanceOf(Monitorio.ErrorAppNotFound);
         });
 
         it('supports ErrorGroup list, loadData, update, events, event, and 404 handling', async () => {
-            const client = Cronitor('api_key_rest');
+            const client = Monitorio('api_key_rest');
 
             const listScope = nock('https://monitor.io')
                 .get('/api/errors')
@@ -1183,17 +1183,17 @@ describe('Error Tracking', () => {
             } catch (err) {
                 caught = err;
             }
-            expect(caught).to.be.instanceOf(Cronitor.ErrorGroupNotFound);
+            expect(caught).to.be.instanceOf(Monitorio.ErrorGroupNotFound);
         });
 
         it('requires a key for ErrorApp and ErrorGroup constructors', () => {
-            const client = Cronitor('api_key_rest');
-            expect(() => new client.ErrorApp('')).to.throw(Cronitor.ConfigError);
-            expect(() => new client.ErrorGroup('')).to.throw(Cronitor.ConfigError);
+            const client = Monitorio('api_key_rest');
+            expect(() => new client.ErrorApp('')).to.throw(Monitorio.ConfigError);
+            expect(() => new client.ErrorGroup('')).to.throw(Monitorio.ConfigError);
         });
 
         it('returns every row when autoPaginate is set and pageSize is above the API maximum of 200', async () => {
-            const client = Cronitor('api_key_rest');
+            const client = Monitorio('api_key_rest');
             const rows = Array.from({ length: 203 }, (_, i) => ({ key: `row-${i}` }));
             const servePages = (field) => (uri) => {
                 const page = Number(new URL(uri, 'https://monitor.io').searchParams.get('page'));
@@ -1210,7 +1210,7 @@ describe('Error Tracking', () => {
         });
 
         it('does not loop infinitely when autoPaginate is set and pageSize is 0', async () => {
-            const client = Cronitor('api_key_rest');
+            const client = Monitorio('api_key_rest');
             const listScope = nock('https://monitor.io')
                 .get('/api/error-apps')
                 .query({ page: '1', pageSize: '50' })
@@ -1270,26 +1270,26 @@ describe('Error Tracking', () => {
             expect(envelopeHeader.dsn).to.eq('https://ing_abc123@ingest.monitor.io/1');
         }
 
-        it('captures with Cronitor({ ingestKey }) and no API key', async () => {
-            const client = Cronitor({ ingestKey: 'ing_abc123' });
+        it('captures with Monitorio({ ingestKey }) and no API key', async () => {
+            const client = Monitorio({ ingestKey: 'ing_abc123' });
             expect(client._api.key).to.not.be.ok;
             await expectCaptureWithoutApiKey(client);
         });
 
-        it('captures with Cronitor(undefined, { ingestKey }) and no API key', async () => {
-            const client = Cronitor(undefined, { ingestKey: 'ing_abc123' });
+        it('captures with Monitorio(undefined, { ingestKey }) and no API key', async () => {
+            const client = Monitorio(undefined, { ingestKey: 'ing_abc123' });
             expect(client._api.key).to.not.be.ok;
             await expectCaptureWithoutApiKey(client);
         });
 
-        it('still uses CRONITOR_API_KEY from the environment with Cronitor({ ingestKey })', () => {
+        it('still uses CRONITOR_API_KEY from the environment with Monitorio({ ingestKey })', () => {
             process.env.CRONITOR_API_KEY = 'env_api_key';
-            const client = Cronitor({ ingestKey: 'ing_abc123' });
+            const client = Monitorio({ ingestKey: 'ing_abc123' });
             expect(client._api.key).to.eq('env_api_key');
         });
 
         it('still errors on a monitor API call without an API key', async () => {
-            const client = Cronitor({ ingestKey: 'ing_abc123' });
+            const client = Monitorio({ ingestKey: 'ing_abc123' });
             const scope = nock('https://monitor.io')
                 .put('/api/monitors')
                 .reply(401, { error: 'Unauthorized' });
@@ -1300,7 +1300,7 @@ describe('Error Tracking', () => {
             } catch (err) {
                 caught = err;
             }
-            expect(caught).to.be.instanceOf(Cronitor.MonitorNotCreated);
+            expect(caught).to.be.instanceOf(Monitorio.MonitorNotCreated);
             expect(scope.isDone()).to.be.true;
         });
 
@@ -1317,13 +1317,13 @@ describe('Error Tracking', () => {
             await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
             const options = { ingestKey: ' ing_ABC123 ', ingestUrl: `http://127.0.0.1:${server.address().port}`, breadcrumbs: false };
             try {
-                const failing = Cronitor(options).wrap('canary-job', () => { throw new Error('failed'); }, { rethrow: false });
+                const failing = Monitorio(options).wrap('canary-job', () => { throw new Error('failed'); }, { rethrow: false });
                 await failing();
                 expect(requests.sort()).to.deep.equal(['GET /ping/ing_ABC123/canary-job', 'GET /ping/ing_ABC123/canary-job', 'POST /e']);
                 expect(pingAuth).to.deep.equal(Array(2).fill(`Basic ${Buffer.from('ing_ABC123:').toString('base64')}`));
 
                 requests.length = 0;
-                expect(await new (Cronitor('api_key', options).Monitor)('canary-job').ping({ state: 'run' })).to.equal(true);
+                expect(await new (Monitorio('api_key', options).Monitor)('canary-job').ping({ state: 'run' })).to.equal(true);
                 expect(requests).to.deep.equal(['GET /ping/api_key/canary-job']);
             } finally {
                 await new Promise((resolve) => server.close(resolve));
@@ -1335,7 +1335,7 @@ describe('Error Tracking', () => {
             const originalError = console.error;
             console.error = (...args) => { errorLines.push(args.join(' ')); };
             try {
-                const client = Cronitor({ breadcrumbs: false });
+                const client = Monitorio({ breadcrumbs: false });
                 expect(await client.wrap('canary-job', () => 'done')()).to.equal('done');
                 expect(errorLines).to.deep.equal([]);
 
@@ -1350,9 +1350,9 @@ describe('Error Tracking', () => {
     });
 
     describe('Error monitors YAML', () => {
-        it('reads the errors section from cronitor.yaml', async () => {
-            const client = Cronitor('api_key_yaml');
-            const parsed = await client.readConfig({ path: './test/cronitor.yaml', output: true });
+        it('reads the errors section from monitorio.yaml', async () => {
+            const client = Monitorio('api_key_yaml');
+            const parsed = await client.readConfig({ path: './test/monitorio.yaml', output: true });
             expect(parsed).to.have.property('errors');
             expect(parsed.errors['billing-errors']).to.deep.include({
                 error: { apps: ['app_0123456789abcdef'] },

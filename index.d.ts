@@ -4,16 +4,16 @@
 
 /// <reference types="node" />
 
-export = Cronitor;
-export as namespace Cronitor;
+export = Monitorio;
+export as namespace Monitorio;
 
-declare function Cronitor(config: Cronitor.CronitorConfig): Cronitor.CronitorInstance;
-declare function Cronitor(apiKey?: string, config?: Cronitor.CronitorConfig): Cronitor.CronitorInstance;
+declare function Monitorio(config: Monitorio.MonitorioConfig): Monitorio.MonitorioInstance;
+declare function Monitorio(apiKey?: string, config?: Monitorio.MonitorioConfig): Monitorio.MonitorioInstance;
 
-declare namespace Cronitor {
+declare namespace Monitorio {
     interface Factory {
-        (config: CronitorConfig): CronitorInstance;
-        (apiKey?: string, config?: CronitorConfig): CronitorInstance;
+        (config: MonitorioConfig): MonitorioInstance;
+        (apiKey?: string, config?: MonitorioConfig): MonitorioInstance;
         MonitorNotCreated: typeof MonitorNotCreated;
         ConfigError: typeof ConfigError;
         InvalidMonitor: typeof InvalidMonitor;
@@ -22,8 +22,8 @@ declare namespace Cronitor {
     }
     const Monitorio: Factory;
     const Cronitor: Factory;
-    // Main Cronitor instance
-    interface CronitorInstance {
+    // Main Monitorio instance
+    interface MonitorioInstance {
         _api: ApiConfig;
         Monitor: typeof Monitor;
         Event: typeof Event;
@@ -33,12 +33,12 @@ declare namespace Cronitor {
         config?: any;
 
         /**
-         * Generate a YAML config file from monitors in your Cronitor account
+         * Generate a YAML config file from monitors in your Monitor.io account
          */
         generateConfig(options?: ConfigOptions): Promise<boolean>;
 
         /**
-         * Apply/sync monitors from a YAML config file to your Cronitor account
+         * Apply/sync monitors from a YAML config file to your Monitor.io account
          */
         applyConfig(options?: ConfigOptions & { rollback?: boolean }): Promise<boolean>;
 
@@ -53,7 +53,7 @@ declare namespace Cronitor {
         readConfig(options?: ConfigOptions & { output?: boolean }): Promise<boolean | any>;
 
         /**
-         * Wrap a function with Cronitor telemetry (run/complete/fail pings) and optional error capture.
+         * Wrap a function with Monitor.io telemetry (run/complete/fail pings) and optional error capture.
          * When the function throws or rejects, the returned promise rejects with the original error,
          * or resolves with undefined when `rethrow` is false.
          */
@@ -81,7 +81,7 @@ declare namespace Cronitor {
         ): (...args: Parameters<T>) => Promise<Awaited<ReturnType<T>>>;
 
         /**
-         * Add Cronitor monitoring to a scheduler: node-cron, cron, or the Bun global.
+         * Add Monitor.io monitoring to a scheduler: node-cron, cron, or the Bun global.
          * Returns the library with monitored `schedule` (node-cron), `CronJob` (cron) or `cron` (Bun),
          * which keep the library's own signature. The monitor key of a job is its `name` option,
          * or else the name of its function. With Bun, `Bun.cron` itself is also replaced.
@@ -144,14 +144,14 @@ declare namespace Cronitor {
         withScope<T>(callback: (scope: Scope) => T): T;
 
         /**
-         * Capture an exception and send it to Cronitor Error Tracking.
+         * Capture an exception and send it to Monitor.io Error Tracking.
          * A value that is not an Error is sent as a synthetic exception with the capture call-site stack trace.
          * Returns the event ID if queued, or null if not sent. Never throws.
          */
         captureException(error: unknown, options?: CaptureOptions): string | null;
 
         /**
-         * Capture a message and send it to Cronitor Error Tracking.
+         * Capture a message and send it to Monitor.io Error Tracking.
          * Returns the event ID if queued, or null if not sent. Never throws.
          */
         captureMessage(message: string, options?: CaptureOptions): string | null;
@@ -169,8 +169,10 @@ declare namespace Cronitor {
         setupExpressErrorHandler(app: ExpressLikeApp, options?: ExpressErrorHandlerOptions): void;
     }
 
+    type CronitorInstance = MonitorioInstance;
+
     // Configuration
-    interface CronitorConfig {
+    interface MonitorioConfig {
         apiVersion?: string;
         environment?: string;
         env?: string;
@@ -200,7 +202,7 @@ declare namespace Cronitor {
         shutdownTimeout?: number;
         /**
          * Attach the call-site stack trace to `captureMessage` events. Default `false`.
-         * With a stack, Cronitor groups message events by the call site and not by the message text.
+         * With a stack, Monitor.io groups message events by the call site and not by the message text.
          */
         attachStacktrace?: boolean;
         beforeSend?: (event: CaptureEvent, hint: EventHint) => CaptureEvent | null | Promise<CaptureEvent | null>;
@@ -213,6 +215,8 @@ declare namespace Cronitor {
          */
         sendDefaultPii?: boolean;
     }
+
+    type CronitorConfig = MonitorioConfig;
 
     interface ConfigOptions {
         path?: string;

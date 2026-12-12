@@ -2,12 +2,12 @@
 // This file tests that the type definitions work correctly
 // Run: npm run typecheck
 
-import Cronitor from '../index';
-import cronitorCjs = require('../index');
+import Monitorio from '../index';
+import monitorioCjs = require('../index');
 
-// Test: Initialize Cronitor (both ESM default import and CJS import=)
-const cronitor = Cronitor('api_key_123');
-const cronitorWithConfig = cronitorCjs('api_key_123', {
+// Test: Initialize Monitorio (both ESM default import and CJS import=)
+const monitorio = Monitorio('api_key_123');
+const monitorioWithConfig = monitorioCjs('api_key_123', {
     apiVersion: '2020-10-01',
     environment: 'staging',
     timeout: 5000,
@@ -17,7 +17,7 @@ const cronitorWithConfig = cronitorCjs('api_key_123', {
     release: '2.7.0',
     captureExceptions: true,
 });
-const cronitorIngestKeyOnly = Cronitor({
+const monitorioIngestKeyOnly = Monitorio({
     ingestKey: 'ing_abc123',
     environment: 'production',
     release: '2.7.0',
@@ -37,12 +37,12 @@ const cronitorIngestKeyOnly = Cronitor({
     dedupe: true,
     sendDefaultPii: false,
 });
-const cronitorUndefinedKey = Cronitor(undefined, {
+const monitorioUndefinedKey = Monitorio(undefined, {
     ingestKey: 'ing_abc123',
 });
 
 // Test: Monitor creation
-const monitor = new cronitor.Monitor('test-monitor');
+const monitor = new monitorio.Monitor('test-monitor');
 
 // Test: Ping with various params
 monitor.ping();
@@ -61,10 +61,10 @@ monitor.ping({
 });
 
 // Test: Monitor State enum
-monitor.ping({ state: cronitor.Monitor.State.RUN });
-monitor.ping({ state: cronitor.Monitor.State.COMPLETE });
-monitor.ping({ state: cronitor.Monitor.State.FAIL });
-monitor.ping({ state: cronitor.Monitor.State.OK });
+monitor.ping({ state: monitorio.Monitor.State.RUN });
+monitor.ping({ state: monitorio.Monitor.State.COMPLETE });
+monitor.ping({ state: monitorio.Monitor.State.FAIL });
+monitor.ping({ state: monitorio.Monitor.State.OK });
 
 // Test: Monitor methods
 (async () => {
@@ -78,7 +78,7 @@ monitor.ping({ state: cronitor.Monitor.State.OK });
 
 // Test: Monitor.put including type: 'error'
 (async () => {
-    const singleMonitor = await cronitor.Monitor.put({
+    const singleMonitor = await monitorio.Monitor.put({
         type: 'job',
         key: 'test-job',
         schedule: '0 0 * * *',
@@ -86,7 +86,7 @@ monitor.ping({ state: cronitor.Monitor.State.OK });
         notify: ['devops-alerts']
     });
 
-    const monitors = await cronitor.Monitor.put([
+    const monitors = await monitorio.Monitor.put([
         {
             type: 'check',
             key: 'homepage-check',
@@ -114,9 +114,9 @@ monitor.ping({ state: cronitor.Monitor.State.OK });
         }
     ]);
 
-    await cronitor.Monitor.put({ type: 'job', key: 'test' }, {
+    await monitorio.Monitor.put({ type: 'job', key: 'test' }, {
         rollback: true,
-        format: cronitor.Monitor.requestType.YAML
+        format: monitorio.Monitor.requestType.YAML
     });
 
     void singleMonitor;
@@ -124,8 +124,8 @@ monitor.ping({ state: cronitor.Monitor.State.OK });
 })();
 
 // Test: Event class
-const event = new cronitor.Event('event-monitor');
-const eventWithOptions = new cronitor.Event('event-monitor', {
+const event = new monitorio.Event('event-monitor');
+const eventWithOptions = new monitorio.Event('event-monitor', {
     intervalSeconds: 120
 });
 
@@ -140,14 +140,14 @@ event.error();
 void eventWithOptions;
 
 // Test: wrap function (with and without options)
-const wrappedFunction = cronitor.wrap('my-job', async () => {
+const wrappedFunction = monitorio.wrap('my-job', async () => {
     return 'result';
 });
-const wrappedSync = cronitor.wrap('my-sync-job', (n: number) => n * 2, {
+const wrappedSync = monitorio.wrap('my-sync-job', (n: number) => n * 2, {
     captureExceptions: false,
     rethrow: true,
 });
-const wrappedNoRethrow = cronitor.wrap('my-quiet-job', (n: number) => n * 2, { rethrow: false });
+const wrappedNoRethrow = monitorio.wrap('my-quiet-job', (n: number) => n * 2, { rethrow: false });
 (async () => {
     const result: string = await wrappedFunction();
     const doubled: number = await wrappedSync(21);
@@ -161,20 +161,20 @@ const wrappedNoRethrow = cronitor.wrap('my-quiet-job', (n: number) => n * 2, { r
 })();
 
 // Test: Scope API
-cronitorWithConfig.setUser({ id: 'u_1', email: 'a@example.com' });
-cronitorWithConfig.setUser(null);
-cronitorWithConfig.setTag('region', 'us-east-1');
-cronitorWithConfig.setTags({ retry: 2, dryRun: false });
-cronitorWithConfig.setContext('order', { id: 42 });
-cronitorWithConfig.setContext('order', null);
-cronitorWithConfig.setExtra('batch', 7);
-cronitorWithConfig.setExtras({ attempt: 1 });
-cronitorWithConfig.addBreadcrumb({ category: 'auth', message: 'signed in', level: 'info', data: { method: 'oauth' } });
-const scopedSync: number = cronitorWithConfig.withScope((scope) => {
+monitorioWithConfig.setUser({ id: 'u_1', email: 'a@example.com' });
+monitorioWithConfig.setUser(null);
+monitorioWithConfig.setTag('region', 'us-east-1');
+monitorioWithConfig.setTags({ retry: 2, dryRun: false });
+monitorioWithConfig.setContext('order', { id: 42 });
+monitorioWithConfig.setContext('order', null);
+monitorioWithConfig.setExtra('batch', 7);
+monitorioWithConfig.setExtras({ attempt: 1 });
+monitorioWithConfig.addBreadcrumb({ category: 'auth', message: 'signed in', level: 'info', data: { method: 'oauth' } });
+const scopedSync: number = monitorioWithConfig.withScope((scope) => {
     scope.setTag('scoped', 'yes');
     return 42;
 });
-const scopedAsync: Promise<string> = cronitorWithConfig.withScope(async (scope) => {
+const scopedAsync: Promise<string> = monitorioWithConfig.withScope(async (scope) => {
     scope.setUser({ id: 'u_2' });
     return 'done';
 });
@@ -182,7 +182,7 @@ void scopedSync;
 void scopedAsync;
 
 // Test: Error tracking capture & flush
-const capturedErrId: string | null = cronitorWithConfig.captureException(new Error('boom'), {
+const capturedErrId: string | null = monitorioWithConfig.captureException(new Error('boom'), {
     monitor: 'import-orders',
     series: 'run-1',
     level: 'error',
@@ -192,7 +192,7 @@ const capturedErrId: string | null = cronitorWithConfig.captureException(new Err
     user: { id: 'u_9' },
     contexts: { checkout: { cartSize: 3 } },
 });
-const capturedMsgId: string | null = cronitorWithConfig.captureMessage('Disk 90% full', {
+const capturedMsgId: string | null = monitorioWithConfig.captureMessage('Disk 90% full', {
     level: 'warning',
     tags: { host: 'worker-1' },
     extra: { mount: '/var' },
@@ -206,7 +206,7 @@ void monErrId;
 void monMsgId;
 
 (async () => {
-    const drained: boolean = await cronitorWithConfig.flush(1500);
+    const drained: boolean = await monitorioWithConfig.flush(1500);
     void drained;
 })();
 
@@ -215,11 +215,11 @@ const expressLikeApp = {
     use: (..._args: any[]) => expressLikeApp,
     handle: (_req: any, _res: any, _next?: any) => {},
 };
-cronitorWithConfig.setupExpressErrorHandler(expressLikeApp);
-cronitorWithConfig.setupExpressErrorHandler(expressLikeApp, { requestData: false });
-const cronitorWithPii = Cronitor('api-key', { ingestKey: 'ingest-key', sendDefaultPii: true });
-cronitorWithPii.setupExpressErrorHandler(expressLikeApp, { requestData: { ip: false } });
-cronitorWithConfig.setupExpressErrorHandler(expressLikeApp, {
+monitorioWithConfig.setupExpressErrorHandler(expressLikeApp);
+monitorioWithConfig.setupExpressErrorHandler(expressLikeApp, { requestData: false });
+const monitorioWithPii = Monitorio('api-key', { ingestKey: 'ingest-key', sendDefaultPii: true });
+monitorioWithPii.setupExpressErrorHandler(expressLikeApp, { requestData: { ip: false } });
+monitorioWithConfig.setupExpressErrorHandler(expressLikeApp, {
     shouldHandleError: (err) => !err?.status || err.status >= 500,
     requestData: {
         headers: true,
@@ -232,17 +232,17 @@ cronitorWithConfig.setupExpressErrorHandler(expressLikeApp, {
 
 // Test: ErrorApp & ErrorGroup REST API
 (async () => {
-    const app: Cronitor.ErrorApp = await cronitor.ErrorApp.create({ name: 'Billing API' });
+    const app: Monitorio.ErrorApp = await monitorio.ErrorApp.create({ name: 'Billing API' });
     const ingestKey: string | undefined = app.ingest_key;
     const ingestUrl: string | undefined = app.ingest_url;
-    const apps: Cronitor.ErrorApp[] = await cronitor.ErrorApp.list({ page: 1, pageSize: 50, autoPaginate: true });
-    const existingApp = new cronitor.ErrorApp(app.key);
+    const apps: Monitorio.ErrorApp[] = await monitorio.ErrorApp.list({ page: 1, pageSize: 50, autoPaginate: true });
+    const existingApp = new monitorio.ErrorApp(app.key);
     await existingApp.loadData();
     await existingApp.update({ name: 'Payments API' });
     await existingApp.rotateKey();
     const deleted: boolean = await existingApp.delete();
 
-    const groups: Cronitor.ErrorGroup[] = await cronitor.ErrorGroup.list({
+    const groups: Monitorio.ErrorGroup[] = await monitorio.ErrorGroup.list({
         app: app.key,
         env: 'production',
         status: 'open',
@@ -255,7 +255,7 @@ cronitorWithConfig.setupExpressErrorHandler(expressLikeApp, {
         pageSize: 25,
         autoPaginate: false,
     });
-    const group = new cronitor.ErrorGroup('err_0123456789abcdef');
+    const group = new monitorio.ErrorGroup('err_0123456789abcdef');
     await group.loadData();
     await group.update({ status: 'resolved', env: 'production' });
     const eventsResp = await group.events({ env: 'production', app: app.key, limit: 25 });
@@ -271,24 +271,24 @@ cronitorWithConfig.setupExpressErrorHandler(expressLikeApp, {
 
 // Test: Config methods
 (async () => {
-    await cronitor.readConfig({ path: './cronitor.yaml' });
-    await cronitor.readConfig({ path: './cronitor.yaml', output: true });
-    await cronitor.validateConfig({ path: './cronitor.yaml' });
-    await cronitor.applyConfig({ path: './cronitor.yaml' });
-    await cronitor.applyConfig({ path: './cronitor.yaml', rollback: true });
-    await cronitor.generateConfig({ path: './cronitor.yaml' });
-    await cronitor.generateConfig({ path: './cronitor.yaml', group: 'production' });
+    await monitorio.readConfig({ path: './monitorio.yaml' });
+    await monitorio.readConfig({ path: './monitorio.yaml', output: true });
+    await monitorio.validateConfig({ path: './monitorio.yaml' });
+    await monitorio.applyConfig({ path: './monitorio.yaml' });
+    await monitorio.applyConfig({ path: './monitorio.yaml', rollback: true });
+    await monitorio.generateConfig({ path: './monitorio.yaml' });
+    await monitorio.generateConfig({ path: './monitorio.yaml', group: 'production' });
 })();
 
 // Test: newSeries
-const series: string = cronitor.newSeries();
+const series: string = monitorio.newSeries();
 void series;
 
 // Test: wraps
 const nodeCron = require('node-cron');
-cronitor.wraps(nodeCron);
-if (cronitor.schedule) {
-    cronitor.schedule('job-key', '*/5 * * * *', () => {
+monitorio.wraps(nodeCron);
+if (monitorio.schedule) {
+    monitorio.schedule('job-key', '*/5 * * * *', () => {
         console.log('job running');
     });
 }
@@ -297,12 +297,12 @@ if (cronitor.schedule) {
 const typedCron: { schedule(expression: string, task: () => void, options?: { name?: string }): { stop(): void } } = {
     schedule: () => ({ stop: () => {} }),
 };
-const monitoredCron = cronitor.wraps(typedCron);
+const monitoredCron = monitorio.wraps(typedCron);
 monitoredCron.schedule('*/5 * * * *', function sendInvoices() {}, { name: 'send-invoices' }).stop();
 
 // Test: wrap takes the monitor key from the function
-const wrappedByName = cronitor.wrap(async function nightlySync(n: number) { return n * 2; });
-const wrappedByOption = cronitor.wrap((n: number) => n * 2, { name: 'nightly-sync', rethrow: false });
+const wrappedByName = monitorio.wrap(async function nightlySync(n: number) { return n * 2; });
+const wrappedByOption = monitorio.wrap((n: number) => n * 2, { name: 'nightly-sync', rethrow: false });
 (async () => {
     const doubledByName: number = await wrappedByName(21);
     const maybeDoubledByOption: number | undefined = await wrappedByOption(21);
@@ -311,11 +311,11 @@ const wrappedByOption = cronitor.wrap((n: number) => n * 2, { name: 'nightly-syn
 })();
 
 // Test: Error classes should be accessible
-const error1: Cronitor.MonitorNotCreated = new Cronitor.MonitorNotCreated('test');
-const error2: Cronitor.ConfigError = new Cronitor.ConfigError('test');
-const error3: Cronitor.InvalidMonitor = new Cronitor.InvalidMonitor('test');
-const error4: Cronitor.ErrorAppNotFound = new Cronitor.ErrorAppNotFound('test');
-const error5: Cronitor.ErrorGroupNotFound = new Cronitor.ErrorGroupNotFound('test');
+const error1: Monitorio.MonitorNotCreated = new Monitorio.MonitorNotCreated('test');
+const error2: Monitorio.ConfigError = new Monitorio.ConfigError('test');
+const error3: Monitorio.InvalidMonitor = new Monitorio.InvalidMonitor('test');
+const error4: Monitorio.ErrorAppNotFound = new Monitorio.ErrorAppNotFound('test');
+const error5: Monitorio.ErrorGroupNotFound = new Monitorio.ErrorGroupNotFound('test');
 void error1;
 void error2;
 void error3;

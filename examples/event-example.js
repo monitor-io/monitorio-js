@@ -1,8 +1,8 @@
 const Parser = require('rss-parser');
-const cronitor = require('../lib/cronitor')('fakeApiKey');
+const monitorio = require('../lib/monitorio')('fakeApiKey');
 const parser = new Parser();
 
-const event = new cronitor.Event('monitor-key');
+const event = new monitorio.Event('monitor-key');
 
 async function init() {
     let currStatus = status = await checkGithubStatus();

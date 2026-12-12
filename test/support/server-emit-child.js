@@ -10,7 +10,7 @@ const http = require('http');
 const path = require('path');
 
 const [setup, requestCount] = [process.argv[2], Number(process.argv[3])];
-const SDK = path.join(__dirname, '..', '..', 'lib', 'cronitor.js');
+const SDK = path.join(__dirname, '..', '..', 'lib', 'monitorio.js');
 const OPTIONS = { ingestKey: 'a'.repeat(32), ingestUrl: 'http://127.0.0.1:9', breadcrumbs: false, captureUncaughtExceptions: false, captureUnhandledRejections: false };
 
 function loadSdkCopy() {

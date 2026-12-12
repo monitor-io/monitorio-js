@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const util = require('util');
 const zlib = require('zlib');
-const Cronitor = require('../lib/cronitor');
+const Monitorio = require('../lib/monitorio');
 const capture = require('../lib/capture');
 const ingest = require('../lib/ingest');
 
@@ -85,7 +85,7 @@ describe('Error Capture Parity', () => {
         const collector = await startCollector();
         const events = collectEvents(4);
         nock('https://ingest.monitor.io').get('/ping/api_key/scoped-job').query(true).times(2).reply(200, 'ok');
-        const client = Cronitor('api_key', { ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
+        const client = Monitorio('api_key', { ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
 
         client.captureMessage('bare');
         client.setTag('base', 'global');
@@ -99,7 +99,7 @@ describe('Error Capture Parity', () => {
         await client.wrap('scoped-job', async () => { client.setTag('jobTag', 'inside'); throw new Error('job boom'); }, { rethrow: false })();
         await client.flush();
 
-        const reqClient = Cronitor('api_key', { ingestKey: 'ing_key', ingestUrl: collector.baseUrl, breadcrumbs: { http: false }, dedupe: false });
+        const reqClient = Monitorio('api_key', { ingestKey: 'ing_key', ingestUrl: collector.baseUrl, breadcrumbs: { http: false }, dedupe: false });
         const seenScopes = {};
         const appServer = http.createServer(async (req, res2) => {
             const who = req.url.slice(1);
@@ -143,7 +143,7 @@ describe('Error Capture Parity', () => {
         nock.enableNetConnect('127.0.0.1');
         const collector = await startCollector();
         const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-        const client = Cronitor('api_key', { ingestKey: 'ing_key', ingestUrl: collector.baseUrl, breadcrumbs: { http: false }, dedupe: false });
+        const client = Monitorio('api_key', { ingestKey: 'ing_key', ingestUrl: collector.baseUrl, breadcrumbs: { http: false }, dedupe: false });
         const finishUsers = {};
         const appServer = http.createServer((req, res) => {
             const who = req.url.slice(1);
@@ -202,7 +202,7 @@ describe('Error Capture Parity', () => {
     it('inherits listen-time scope on HTTP requests without leaking across keep-alive requests', async () => {
         nock.enableNetConnect('127.0.0.1');
         const collector = await startCollector();
-        const client = Cronitor('api_key', { ingestKey: 'ing_key', ingestUrl: collector.baseUrl, breadcrumbs: { http: false }, dedupe: false });
+        const client = Monitorio('api_key', { ingestKey: 'ing_key', ingestUrl: collector.baseUrl, breadcrumbs: { http: false }, dedupe: false });
         let reqHasEnumEmit = false;
         let resHasEnumEmit = false;
         let appServer;
@@ -282,7 +282,7 @@ describe('Error Capture Parity', () => {
         expect([deepFrames[0].function, deepFrames[49].function]).to.deep.equal(['f49', 'f0']);
 
         const events = collectEvents(4);
-        const client = Cronitor('api_key', { ingestKey: 'ing_key', breadcrumbs: false, dedupe: false, attachStacktrace: true });
+        const client = Monitorio('api_key', { ingestKey: 'ing_key', breadcrumbs: false, dedupe: false, attachStacktrace: true });
         const idAgg = client.captureException(new AggregateError([new TypeError('first'), new RangeError('second')], 'batch failed'));
         const idCause = client.captureException(new Error('root', { cause: new TypeError('cause') }), { handled: false });
         const idMsg = (function callerHelper() { return client.captureMessage('msg with stack'); })();
@@ -316,7 +316,7 @@ describe('Error Capture Parity', () => {
     });
 
     it('streams context lines over 1 MB and skips non-source, minified, and out-of-range frames', async () => {
-        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cronitor-ctx-'));
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'monitorio-ctx-'));
         const [longFile, bigFile, envFile, minFile] = ['long.js', 'big.cjs', '.env', 'bundle.min.js'].map((n) => path.join(tmpDir, n));
         try {
             fs.writeFileSync(longFile, `// line 1\n${'a'.repeat(120)}TARGET${'b'.repeat(120)}\n// line 3`, 'utf8');
@@ -345,7 +345,7 @@ describe('Error Capture Parity', () => {
     it('reads source context only from regular source files of at most 10 MB that the stack names by absolute path', async function () {
         this.timeout(10000);
         capture.resetContextCache();
-        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cronitor-ctx-'));
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'monitorio-ctx-'));
         const at = (name) => path.join(tmpDir, name);
         let fifoMade = false;
         try {
@@ -411,7 +411,7 @@ describe('Error Capture Parity', () => {
         const origWarn = console.warn;
         console.warn = (...args) => warnings.push(util.format(...args));
         try {
-            const client = Cronitor('api_key', {
+            const client = Monitorio('api_key', {
                 ingestKey: 'ing_key', breadcrumbs: false, ignoreErrors: ['benign noise', /^TypeError: ignore me/],
                 async beforeSend(event, hint) {
                     const msg = event.message && event.message.formatted;
@@ -454,7 +454,7 @@ describe('Error Capture Parity', () => {
         nock.enableNetConnect('127.0.0.1');
         const collector = await startCollector();
         try {
-            const client = Cronitor('api_key', { ingestKey: 'ing_key', ingestUrl: collector.baseUrl, breadcrumbs: { console: true, http: true } });
+            const client = Monitorio('api_key', { ingestKey: 'ing_key', ingestUrl: collector.baseUrl, breadcrumbs: { console: true, http: true } });
 
             await client.withScope(async () => {
                 let getterCalls = 0;
@@ -517,31 +517,31 @@ describe('Error Capture Parity', () => {
         nock.enableNetConnect('127.0.0.1');
         const [uncaught, rejListenerThrows, rejNonErr, strictLive, wrapPrim] = await Promise.all([
             runChildWithCollector((url) => `
-                require('./lib/cronitor')({ ingestKey: 'ing_key', ingestUrl: ${url}, breadcrumbs: false, shutdownTimeout: 250, beforeSend: () => new Promise(() => {}) });
+                require('./lib/monitorio')({ ingestKey: 'ing_key', ingestUrl: ${url}, breadcrumbs: false, shutdownTimeout: 250, beforeSend: () => new Promise(() => {}) });
                 process.on('uncaughtExceptionMonitor', (e) => console.log('MON:' + e.message));
                 setTimeout(() => { throw new Error('uncaught kaboom'); }, 10);
                 setTimeout(() => { throw new Error('second ignored'); }, 25);
             `),
             runChildWithCollector((url) => `
-                require('./lib/cronitor')({ ingestKey: 'ing_key', ingestUrl: ${url}, breadcrumbs: false });
+                require('./lib/monitorio')({ ingestKey: 'ing_key', ingestUrl: ${url}, breadcrumbs: false });
                 process.on('uncaughtException', () => { throw new Error('listener broke'); });
                 Promise.reject(new Error('fatal rejection'));
             `),
             runChildWithCollector((url) => `
-                const c = require('./lib/cronitor')({ ingestKey: 'ing_key', ingestUrl: ${url}, breadcrumbs: false });
+                const c = require('./lib/monitorio')({ ingestKey: 'ing_key', ingestUrl: ${url}, breadcrumbs: false });
                 let seen = null;
                 process.on('uncaughtException', (err, origin) => { seen = { code: err.code, origin }; });
                 Promise.reject('rejstr');
                 setTimeout(async () => { await c.flush(); console.log(JSON.stringify(seen)); }, 40);
             `),
             runChildWithCollector((url) => `
-                require('./lib/cronitor')({ ingestKey: 'ing_key', ingestUrl: ${url}, breadcrumbs: false });
+                require('./lib/monitorio')({ ingestKey: 'ing_key', ingestUrl: ${url}, breadcrumbs: false });
                 process.on('uncaughtException', (e, o) => console.log('UC:' + e.message + ':' + o));
                 Promise.reject(new Error('strict rej'));
                 setTimeout(() => console.log('ALIVE'), 60);
             `, ['--unhandled-rejections=strict']),
             runChildWithCollector((url) => `
-                const c = require('./lib/cronitor')({ ingestKey: 'ing_key', ingestUrl: ${url}, breadcrumbs: false, dedupe: false });
+                const c = require('./lib/monitorio')({ ingestKey: 'ing_key', ingestUrl: ${url}, breadcrumbs: false, dedupe: false });
                 c.Monitor.prototype.ping = async () => {};
                 c.wrap('pjob', async () => { throw 'prim fail'; })();
             `),
@@ -562,7 +562,7 @@ describe('Error Capture Parity', () => {
 
         expect(wrapPrim.exitCode).to.eq(1);
         expect(wrapPrim.events).to.have.lengthOf(1);
-        expect(wrapPrim.events[0].exception.values[0].mechanism.type).to.eq('cronitor.wrap');
+        expect(wrapPrim.events[0].exception.values[0].mechanism.type).to.eq('monitorio.wrap');
     });
 
     it('dedupes awaited wrap() primitive rejections without suppressing unrelated captures', async function () {
@@ -570,25 +570,25 @@ describe('Error Capture Parity', () => {
         nock.enableNetConnect('127.0.0.1');
         const [awaited, unrelated, handledThenUnrelated, nested] = await Promise.all([
             runChildWithCollector((url) => `
-                const c = require('./lib/cronitor')({ ingestKey: 'ing_key', ingestUrl: ${url}, breadcrumbs: false, dedupe: false });
+                const c = require('./lib/monitorio')({ ingestKey: 'ing_key', ingestUrl: ${url}, breadcrumbs: false, dedupe: false });
                 c.Monitor.prototype.ping = async () => {};
                 const job = c.wrap('pjob', async () => { throw 'prim fail'; });
                 (async function main() { await job(); })();
             `),
             runChildWithCollector((url) => `
-                const c = require('./lib/cronitor')({ ingestKey: 'ing_key', ingestUrl: ${url}, breadcrumbs: false, dedupe: false });
+                const c = require('./lib/monitorio')({ ingestKey: 'ing_key', ingestUrl: ${url}, breadcrumbs: false, dedupe: false });
                 c.captureException('timeout');
                 setTimeout(() => Promise.reject('timeout'), 50);
             `),
             runChildWithCollector((url) => `
-                const c = require('./lib/cronitor')({ ingestKey: 'ing_key', ingestUrl: ${url}, breadcrumbs: false, dedupe: false });
+                const c = require('./lib/monitorio')({ ingestKey: 'ing_key', ingestUrl: ${url}, breadcrumbs: false, dedupe: false });
                 c.Monitor.prototype.ping = async () => {};
                 const job = c.wrap('pjob', async () => { throw 'timeout'; });
                 job().catch(() => {});
                 setTimeout(() => Promise.reject('timeout'), 50);
             `),
             runChildWithCollector((url) => `
-                const c = require('./lib/cronitor')({ ingestKey: 'ing_key', ingestUrl: ${url}, breadcrumbs: false, dedupe: false });
+                const c = require('./lib/monitorio')({ ingestKey: 'ing_key', ingestUrl: ${url}, breadcrumbs: false, dedupe: false });
                 c.Monitor.prototype.ping = async () => {};
                 process.on('unhandledRejection', () => {});
                 const inner = c.wrap('inner', async () => { throw 'inner str'; });
@@ -601,7 +601,7 @@ describe('Error Capture Parity', () => {
 
         expect(awaited.exitCode).to.eq(1);
         expect(awaited.events).to.have.lengthOf(1);
-        expect(awaited.events[0].exception.values[0].mechanism.type).to.eq('cronitor.wrap');
+        expect(awaited.events[0].exception.values[0].mechanism.type).to.eq('monitorio.wrap');
 
         expect(unrelated.exitCode).to.eq(1);
         expect(unrelated.events).to.have.lengthOf(2);
@@ -613,14 +613,14 @@ describe('Error Capture Parity', () => {
         expect(handledThenUnrelated.exitCode).to.eq(1);
         expect(handledThenUnrelated.events).to.have.lengthOf(2);
         expect(handledThenUnrelated.events.map((e) => e.exception.values[0].mechanism.type)).to.deep.equal([
-            'cronitor.wrap',
+            'monitorio.wrap',
             'auto.node.onunhandledrejection',
         ]);
 
         expect(nested.exitCode).to.eq(0);
         expect(nested.events).to.have.lengthOf(2);
         expect(nested.events.map((e) => [e.exception.values[0].mechanism.type, e.tags && e.tags['cronitor.monitor']])).to.deep.equal([
-            ['cronitor.wrap', 'inner'],
+            ['monitorio.wrap', 'inner'],
             ['auto.node.onunhandledrejection', undefined],
         ]);
     });
@@ -659,7 +659,7 @@ describe('Error Capture Parity', () => {
         const realWarn = console.warn;
         console.warn = (...args) => warnings.push(args.join(' '));
         try {
-            const client = Cronitor('api_key', {
+            const client = Monitorio('api_key', {
                 ingestKey: 'ing_key', breadcrumbs: false, dedupe: false, ingestTimeout: 40,
                 beforeSend: (event) => (event.tags && event.tags.hang ? new Promise(() => {}) : event),
             });
@@ -686,10 +686,10 @@ describe('Error Capture Parity', () => {
         const [optedIn, optedOut] = await Promise.all([startCollector(), startCollector()]);
         try {
             const child = await runChild(`
-                const Cronitor = require('./lib/cronitor');
-                const optedIn = Cronitor({ ingestKey: 'ing_key_a', ingestUrl: ${JSON.stringify(optedIn.baseUrl)}, dedupe: false,
+                const Monitorio = require('./lib/monitorio');
+                const optedIn = Monitorio({ ingestKey: 'ing_key_a', ingestUrl: ${JSON.stringify(optedIn.baseUrl)}, dedupe: false,
                     beforeBreadcrumb: (crumb) => (String(crumb.message).includes('secret') ? null : crumb) });
-                const optedOut = Cronitor({ ingestKey: 'ing_key_b', ingestUrl: ${JSON.stringify(optedOut.baseUrl)}, dedupe: false,
+                const optedOut = Monitorio({ ingestKey: 'ing_key_b', ingestUrl: ${JSON.stringify(optedOut.baseUrl)}, dedupe: false,
                     captureUnhandledRejections: false, captureUncaughtExceptions: false });
                 process.on('unhandledRejection', () => {});
                 console.log('secret line');

@@ -1,6 +1,6 @@
 const { expect } = require('chai');
 const capture = require('../lib/capture');
-const Cronitor = require('../lib/cronitor');
+const Monitorio = require('../lib/monitorio');
 
 // CPU time of this process, so a busy machine does not change the result.
 function cpuMs(fn) {
@@ -57,7 +57,7 @@ describe('Stack parsing', () => {
         });
 
         it('captures an exception and a message with a hostile text without stalling', () => {
-            const client = Cronitor({ ingestKey: 'ing_key', attachStacktrace: true, breadcrumbs: false, dedupe: false });
+            const client = Monitorio({ ingestKey: 'ing_key', attachStacktrace: true, breadcrumbs: false, dedupe: false });
             client._transport.submitEvent = () => true;
             const cmd = `x\nat ${' '.repeat(1500)}`;
             expect(cpuMs(() => client.captureException(new Error(`Unknown command: ${cmd}`)))).to.be.below(LIMIT_MS);

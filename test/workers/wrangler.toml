@@ -1,4 +1,4 @@
-name = "cronitor-smoke"
+name = "monitorio-smoke"
 main = "worker.js"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]

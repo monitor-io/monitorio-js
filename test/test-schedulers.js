@@ -3,7 +3,7 @@ const fs = require('fs');
 const { createRequire } = require('module');
 const nock = require('nock');
 const path = require('path');
-const Cronitor = require('../lib/cronitor');
+const Monitorio = require('../lib/monitorio');
 
 const { expect } = chai;
 
@@ -28,7 +28,7 @@ describe('Monitor key from the job', () => {
 
     it('wrap(fn) uses the name of the function as the monitor key', async () => {
         const received = pings('nightlySync', 2);
-        const client = Cronitor('api_key');
+        const client = Monitorio('api_key');
 
         const out = await client.wrap(async function nightlySync(a, b) { return a + b; })(1, 2);
 
@@ -38,7 +38,7 @@ describe('Monitor key from the job', () => {
 
     it('wrap(fn, { name }) uses the name option before the function name', async () => {
         const received = pings('nightly-sync', 2);
-        const client = Cronitor('api_key');
+        const client = Monitorio('api_key');
 
         await client.wrap(function nightlySync() {}, { name: 'nightly-sync' })();
 
@@ -46,14 +46,14 @@ describe('Monitor key from the job', () => {
     });
 
     it('wrap(fn) throws a ConfigError for a function with no name', () => {
-        const client = Cronitor('api_key');
+        const client = Monitorio('api_key');
 
-        expect(() => client.wrap(() => {})).to.throw(Cronitor.ConfigError, /named function/);
+        expect(() => client.wrap(() => {})).to.throw(Monitorio.ConfigError, /named function/);
     });
 
     it('calls the wrapped function with the this value of the call', async () => {
         const received = pings('whoAmI', 2);
-        const client = Cronitor('api_key');
+        const client = Monitorio('api_key');
         const owner = { id: 7, whoAmI: client.wrap(function whoAmI() { return this.id; }) };
 
         expect(await owner.whoAmI()).to.eq(7);
@@ -71,7 +71,7 @@ describe('wraps() drop-in schedulers', () => {
             schedule: (expression, job, options) => { calls.push({ expression, job, options }); return 'task'; },
             validate: () => true,
         };
-        const client = Cronitor('api_key');
+        const client = Monitorio('api_key');
 
         const cron = client.wraps(lib);
         const options = { timezone: 'UTC' };
@@ -88,7 +88,7 @@ describe('wraps() drop-in schedulers', () => {
     it('node-cron: options.name is the monitor key, and a failed job does not reject', async () => {
         const received = pings('send-invoices', 2);
         let scheduled = null;
-        const client = Cronitor('api_key');
+        const client = Monitorio('api_key');
 
         const cron = client.wraps({ schedule: (expression, job) => { scheduled = job; } });
         cron.schedule('* * * * *', () => { throw new Error('job failed'); }, { name: 'send-invoices' });
@@ -98,15 +98,15 @@ describe('wraps() drop-in schedulers', () => {
     });
 
     it('a job with no name and no named function is refused when it is scheduled', () => {
-        const client = Cronitor('api_key');
+        const client = Monitorio('api_key');
         const cron = client.wraps({ schedule: () => {} });
 
-        expect(() => cron.schedule('* * * * *', () => {})).to.throw(Cronitor.ConfigError, /named function/);
+        expect(() => cron.schedule('* * * * *', () => {})).to.throw(Monitorio.ConfigError, /named function/);
     });
 
     it('cron: new CronJob(cronTime, onTick) is monitored under the function name', async () => {
         const received = pings('sendReport', 2);
-        const client = Cronitor('api_key');
+        const client = Monitorio('api_key');
         const lib = require('cron');
 
         const { CronJob, CronTime } = client.wraps(lib);
@@ -122,7 +122,7 @@ describe('wraps() drop-in schedulers', () => {
 
     it('cron: CronJob.from({ name }) is monitored under the name', async () => {
         const received = pings('send-report', 2);
-        const client = Cronitor('api_key');
+        const client = Monitorio('api_key');
 
         const { CronJob } = client.wraps(require('cron'));
         const job = CronJob.from({ cronTime: '0 0 1 1 *', onTick: () => {}, name: 'send-report' });
@@ -137,7 +137,7 @@ describe('wraps() drop-in schedulers', () => {
         const nativeCron = function (...args) { calls.push(args); return 'job'; };
         nativeCron.parse = () => 'next run';
         const bun = { cron: nativeCron };
-        const client = Cronitor('api_key');
+        const client = Monitorio('api_key');
 
         const wrapped = client.wraps(bun);
         client.wraps(bun);
@@ -155,7 +155,7 @@ describe('wraps() drop-in schedulers', () => {
     it('Bun: a job registered with the operating system is passed through unchanged', () => {
         const calls = [];
         const bun = { cron: (...args) => { calls.push(args); } };
-        const client = Cronitor('api_key');
+        const client = Monitorio('api_key');
 
         client.wraps(bun);
         bun.cron('./worker.ts', '30 2 * * 1', 'weekly-report');

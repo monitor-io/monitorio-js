@@ -11,10 +11,10 @@ describe('Test network guard', () => {
         });
         expect(error.code).to.equal('ERR_TEST_NETWORK_BLOCKED');
         const socketError = await new Promise((resolve) => {
-            net.connect({ host: 'cronitor.link', port: 443 }).on('error', resolve);
+            net.connect({ host: 'ingest.monitor.io', port: 443 }).on('error', resolve);
         });
         expect(socketError.code).to.equal('ERR_TEST_NETWORK_BLOCKED');
-        expect(guard.takeAttempts()).to.deep.equal(['192.0.2.1:8080', 'cronitor.link:443']);
+        expect(guard.takeAttempts()).to.deep.equal(['192.0.2.1:8080', 'ingest.monitor.io:443']);
     });
 
     it('lets a connection to a loopback server through', async () => {

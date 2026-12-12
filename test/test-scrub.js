@@ -2,7 +2,7 @@ const chai = require('chai');
 const http = require('http');
 const nock = require('nock');
 const zlib = require('zlib');
-const Cronitor = require('../lib/cronitor');
+const Monitorio = require('../lib/monitorio');
 const Monitor = require('../lib/monitor');
 const capture = require('../lib/capture');
 const scrub = require('../lib/scrub');
@@ -149,7 +149,7 @@ describe('Secrets in text', () => {
                 'Foo::Bar, ActiveRecord::Base, Dead::Beef, std::vector, Cafe::Bad.new',
                 'version 1.2.3 and v1.2.3.4 and 1.2.3.4.5 and 999.1.1.1 and 1.2.3',
                 'user@ and @host and user@localhost and a @ b',
-                'cronitor@3.0.0, @scope/pkg@1.2.3, lodash@^4.17.21',
+                'monitorio@3.0.0, @scope/pkg@1.2.3, lodash@^4.17.21',
                 'mac aa:bb:cc:dd:ee:ff, ratio 16:9, {a:1,b:2}, 10:30',
                 'a::b, ::, :::, x::1y, Foo::1',
                 '[Filtered] stays [Filtered]',
@@ -254,7 +254,7 @@ describe('Secrets in text', () => {
 
         it('scrubs the error text and the return value that wrap() puts in a ping', async () => {
             const pings = collectPings('sync-job', 4);
-            const client = Cronitor('api_key');
+            const client = Monitorio('api_key');
             await client.wrap('sync-job', () => { throw new Error(SECRET_TEXT); }, { rethrow: false })();
             await client.wrap('sync-job', () => `done ${SECRET_TEXT}`)();
 
@@ -268,7 +268,7 @@ describe('Secrets in text', () => {
 
         it('scrubs a return value before it is cut to its last 1600 characters', async () => {
             const pings = collectPings('long-job', 2);
-            const client = Cronitor('api_key');
+            const client = Monitorio('api_key');
             // The cut falls inside the name "password": what is left of the name is not a sensitive name.
             const text = `password=CANARY-cut ${'x'.repeat(1588)}`;
             expect(text.slice(-1600).startsWith('=CANARY-cut')).to.equal(true);
@@ -281,7 +281,7 @@ describe('Secrets in text', () => {
 
         it('scrubs a message that the program passes to ping() itself', async () => {
             const pings = collectPings('own-job', 3);
-            const client = Cronitor('api_key');
+            const client = Monitorio('api_key');
             const monitor = new client.Monitor('own-job');
             await monitor.ping({ state: 'fail', message: SECRET_TEXT });
             await monitor.ping({ state: 'ok', message: 'processed 12 rows for ada@example.test from 203.0.113.10' });
@@ -316,7 +316,7 @@ describe('Secrets in text', () => {
 
         it('scrubs the value of an exception and of its causes', async () => {
             const events = collectEvents(1);
-            const client = Cronitor({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
+            const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
             const cause = new Error('db said password=CANARY-cause');
             client.captureException(new Error(SECRET_TEXT, { cause }));
             await client.flush();
@@ -328,12 +328,12 @@ describe('Secrets in text', () => {
 
         it('scrubs a thrown value that is not an Error, and the text of a message', async () => {
             const events = collectEvents(4);
-            const client = Cronitor({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
+            const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
             client.captureException(`string ${SECRET_TEXT}`);
             client.captureException({ message: `object ${SECRET_TEXT}` });
             client.captureMessage(`message ${SECRET_TEXT}`);
             await client.flush();
-            const withStack = Cronitor({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false, attachStacktrace: true });
+            const withStack = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false, attachStacktrace: true });
             withStack.captureMessage(`stack ${SECRET_TEXT}`);
             await withStack.flush();
 
@@ -353,7 +353,7 @@ describe('Secrets in text', () => {
         it('gives beforeSend the scrubbed text and matches ignoreErrors against the text as it was written', async () => {
             const events = collectEvents(1);
             const seen = [];
-            const client = Cronitor({
+            const client = Monitorio({
                 ingestKey: 'ing_key',
                 breadcrumbs: false,
                 dedupe: false,
@@ -371,7 +371,7 @@ describe('Secrets in text', () => {
         // Runs fn with the console silent and returns the console breadcrumbs of a message sent after it.
         async function consoleCrumbs(fn, clientOptions = {}) {
             const events = collectEvents(1);
-            const client = Cronitor(Object.assign({ ingestKey: 'ing_key', breadcrumbs: { console: true, http: false }, dedupe: false }, clientOptions));
+            const client = Monitorio(Object.assign({ ingestKey: 'ing_key', breadcrumbs: { console: true, http: false }, dedupe: false }, clientOptions));
             await client.withScope(async () => {
                 const [origErr, origOut] = [process.stderr.write, process.stdout.write];
                 process.stderr.write = () => true;
@@ -433,7 +433,7 @@ describe('Secrets in text', () => {
         });
 
         const logPersonalData = () => {
-            console.log('signed in ada@example.test from 203.0.113.10 at 12:34:56 with cronitor@3.0.0');
+            console.log('signed in ada@example.test from 203.0.113.10 at 12:34:56 with monitorio@3.0.0');
             console.info('lookup', { email: 'bob@example.test', ip: '2001:db8::8a2e:370:7334', note: 'kept', count: 3 }, ['carol@example.test']);
             console.error('mail failed', new Error('550 no such user dave@example.test'));
         };
@@ -442,7 +442,7 @@ describe('Secrets in text', () => {
             const crumbs = await consoleCrumbs(logPersonalData);
 
             expect(crumbs.map((crumb) => crumb.message)).to.deep.equal([
-                'signed in [Filtered] from [Filtered] at 12:34:56 with cronitor@3.0.0',
+                'signed in [Filtered] from [Filtered] at 12:34:56 with monitorio@3.0.0',
                 'lookup [object Object] [Filtered]',
                 'mail failed Error: 550 no such user [Filtered]',
             ]);
@@ -457,7 +457,7 @@ describe('Secrets in text', () => {
             const crumbs = await consoleCrumbs(logPersonalData, { sendDefaultPii: true });
 
             expect(crumbs.map((crumb) => crumb.message)).to.deep.equal([
-                'signed in ada@example.test from 203.0.113.10 at 12:34:56 with cronitor@3.0.0',
+                'signed in ada@example.test from 203.0.113.10 at 12:34:56 with monitorio@3.0.0',
                 'lookup [object Object] carol@example.test',
                 'mail failed Error: 550 no such user dave@example.test',
             ]);
@@ -467,7 +467,7 @@ describe('Secrets in text', () => {
 
         it('masks no address in what the program chose to send: errors, messages, its own breadcrumbs, tags, extra and user', async () => {
             const events = collectEvents(2);
-            const client = Cronitor({ ingestKey: 'ing_key', breadcrumbs: { console: true, http: false }, dedupe: false });
+            const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: { console: true, http: false }, dedupe: false });
             await client.withScope(async () => {
                 client.setUser({ email: 'ada@example.test', ip_address: '203.0.113.10' });
                 client.setTag('customer', 'bob@example.test');
@@ -500,7 +500,7 @@ describe('Secrets in text', () => {
             const base = `http://127.0.0.1:${server.address().port}`;
             const events = collectEvents(1);
             try {
-                const client = Cronitor(Object.assign({ ingestKey: 'ing_key', breadcrumbs: { console: false, http: true }, dedupe: false }, clientOptions));
+                const client = Monitorio(Object.assign({ ingestKey: 'ing_key', breadcrumbs: { console: false, http: true }, dedupe: false }, clientOptions));
                 await client.withScope(async () => {
                     await new Promise((resolve, reject) => {
                         http.get(`${base}/out/1?token=CANARY-get&page=2`, (res) => { res.resume(); res.on('end', resolve); }).on('error', reject);
@@ -552,8 +552,8 @@ describe('Secrets in text', () => {
             });
             try {
                 const [open, closed, target] = [await startCollector(), await startCollector(), await startCollector()];
-                const withPii = Cronitor({ ingestKey: 'ing_open', ingestUrl: open.url, breadcrumbs: { console: false, http: true }, sendDefaultPii: true });
-                const withoutPii = Cronitor({ ingestKey: 'ing_closed', ingestUrl: closed.url, breadcrumbs: { console: false, http: true } });
+                const withPii = Monitorio({ ingestKey: 'ing_open', ingestUrl: open.url, breadcrumbs: { console: false, http: true }, sendDefaultPii: true });
+                const withoutPii = Monitorio({ ingestKey: 'ing_closed', ingestUrl: closed.url, breadcrumbs: { console: false, http: true } });
                 await withPii.withScope(async () => {
                     await fetch(`${target.url}/out?page=2&token=CANARY`);
                     withPii.captureMessage('from the client with personal data');
@@ -570,7 +570,7 @@ describe('Secrets in text', () => {
 
         it('keeps a value within its length limit when the scrubbed text is longer', async () => {
             const events = collectEvents(1);
-            const client = Cronitor({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
+            const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
             client.captureException(new Error('pin=1 '.repeat(1000)));
             await client.flush();
 

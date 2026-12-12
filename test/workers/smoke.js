@@ -41,9 +41,9 @@ async function main() {
 
     const wrangler = spawn('npx', [
         '--yes', WRANGLER, 'dev', '--test-scheduled', '--ip', '127.0.0.1', '--port', String(WORKER_PORT),
-        '--var', 'CRONITOR_API_KEY:api_key',
-        '--var', `CRONITOR_INGEST_KEY:${'a'.repeat(32)}`,
-        '--var', `CRONITOR_INGEST_URL:${ingestUrl}`,
+        '--var', 'MONITORIO_API_KEY:api_key',
+        '--var', `MONITORIO_INGEST_KEY:${'a'.repeat(32)}`,
+        '--var', `MONITORIO_INGEST_URL:${ingestUrl}`,
     ], { cwd: __dirname, stdio: 'inherit', detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
 
     try {

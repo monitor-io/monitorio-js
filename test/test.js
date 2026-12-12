@@ -13,11 +13,11 @@ const Monitor = require('../lib/monitor'),
 sinonStubPromise(sinon);
 chai.use(sinonChai);
 
-const cronitor = require('../lib/cronitor')('apiKey123');
+const monitorio = require('../lib/monitorio')('apiKey123');
 
 describe('Package exports', () => {
     it('exports the package entry points and named aliases', () => {
-        const sdk = require('../lib/cronitor');
+        const sdk = require('../lib/monitorio');
         expect(require('@monitorio/sdk')).to.eq(sdk);
         expect(sdk.Monitorio).to.eq(sdk);
         expect(sdk.Cronitor).to.eq(sdk);
@@ -52,7 +52,7 @@ describe('Printing a client', () => {
     }
 
     it('keeps the API key and the ingest key out of util.inspect, console.log and JSON.stringify', () => {
-        const client = require('../lib/cronitor')(API_KEY, { ingestKey: INGEST_KEY, ingestUrl: 'http://127.0.0.1:9' });
+        const client = require('../lib/monitorio')(API_KEY, { ingestKey: INGEST_KEY, ingestUrl: 'http://127.0.0.1:9' });
         const event = new client.Event('an-event');
         clearInterval(event.intervalId);
         const objects = {
@@ -81,7 +81,7 @@ describe('Printing a client', () => {
     });
 
     it('still gives the keys to code that reads the properties', () => {
-        const client = require('../lib/cronitor')(API_KEY, { ingestKey: INGEST_KEY, ingestUrl: 'http://127.0.0.1:9' });
+        const client = require('../lib/monitorio')(API_KEY, { ingestKey: INGEST_KEY, ingestUrl: 'http://127.0.0.1:9' });
         expect(client._api.key).to.equal(API_KEY);
         expect(client._api.pingUrl('a-key')).to.equal(`http://127.0.0.1:9/ping/${API_KEY}/a-key`);
         expect(client._api.axios.defaults.headers.Authorization).to.equal(`Basic ${BASIC}`);
@@ -101,7 +101,7 @@ describe('Printing a client', () => {
         delete process.env.CRONITOR_API_KEY;
         delete process.env.MONITORIO_API_KEY;
         try {
-            const client = require('../lib/cronitor')({ ingestUrl: 'http://127.0.0.1:9' });
+            const client = require('../lib/monitorio')({ ingestUrl: 'http://127.0.0.1:9' });
             expect(JSON.parse(JSON.stringify(client))._api).to.not.have.property('key');
             expect(JSON.parse(JSON.stringify(client))._transport.ingestKey).to.equal(null);
         } finally {
@@ -154,7 +154,7 @@ describe('Environment variables', () => {
         process.env.MONITORIO_INGEST_URL = 'https://eu.ingest.monitor.io';
         process.env.MONITORIO_RELEASE = '1.2.3';
 
-        const client = require('../lib/cronitor')();
+        const client = require('../lib/monitorio')();
         expect(client._api.key).to.eq('m_api_key');
         expect(client.path).to.eq('./monitorio.yaml');
         expect(client._api.version).to.eq('2025-01-01');
@@ -177,7 +177,7 @@ describe('Environment variables', () => {
         process.env.CRONITOR_INGEST_URL = 'https://eu.ingest.monitor.io';
         process.env.CRONITOR_RELEASE = '0.9.0';
 
-        const client = require('../lib/cronitor')();
+        const client = require('../lib/monitorio')();
         expect(client._api.key).to.eq('c_api_key');
         expect(client.path).to.eq('./cronitor.yaml');
         expect(client._api.version).to.eq('2020-10-01');
@@ -209,7 +209,7 @@ describe('Environment variables', () => {
         process.env.MONITORIO_RELEASE = '2.0.0';
         process.env.CRONITOR_RELEASE = '1.0.0';
 
-        const client = require('../lib/cronitor')();
+        const client = require('../lib/monitorio')();
         expect(client._api.key).to.eq('m_api_key');
         expect(client.path).to.eq('./monitorio.yaml');
         expect(client._api.version).to.eq('2025-01-01');
@@ -227,17 +227,17 @@ describe('Config Parser', () => {
 
         it('should raise an error when no path to config is set', async () => {
             try {
-                await cronitor.readConfig()
+                await monitorio.readConfig()
                 expect.fail('Should have raised an error');
             } catch (err) {
-                expect(err.message).to.eq('Must include a path to config file e.g. cronitor.readConfig({path: \'./cronitor.yaml\'})');
+                expect(err.message).to.eq('Must include a path to config file e.g. monitorio.readConfig({path: \'./monitorio.yaml\'})');
             }
         });
 
         it('should read a config file into memory', async () => {
-            expect(cronitor.config).to.be.undefined;
-            await cronitor.readConfig({path: './test/cronitor.yaml'});
-            expect(cronitor.config).to.not.be.undefined;
+            expect(monitorio.config).to.be.undefined;
+            await monitorio.readConfig({path: './test/monitorio.yaml'});
+            expect(monitorio.config).to.not.be.undefined;
         });
 
     });
@@ -245,20 +245,20 @@ describe('Config Parser', () => {
     context('validateConfig', () => {
         afterEach(() => {
             sinon.restore();
-            cronitor.path = null;
+            monitorio.path = null;
         });
         it('should call Monitor.put with a YAML payload and rollback: true', async () => {
-            const stub = sinon.stub(cronitor.Monitor, 'put');
-            await cronitor.validateConfig({path: './test/cronitor.yaml'});
+            const stub = sinon.stub(monitorio.Monitor, 'put');
+            await monitorio.validateConfig({path: './test/monitorio.yaml'});
             expect(stub).to.be.calledWith(sinon.match.object, { rollback: true, format: Monitor.requestType.YAML});
         });
 
         it('should raise an exception if no path is provided', async () => {
             try {
-                await cronitor.validateConfig();
+                await monitorio.validateConfig();
                 expect.fail('Should have raised an error');
             } catch (err) {
-                expect(err.message).to.eq('Must include a path to config file e.g. cronitor.applyConfig({path: \'./cronitor.yaml\'})');
+                expect(err.message).to.eq('Must include a path to config file e.g. monitorio.applyConfig({path: \'./monitorio.yaml\'})');
             }
         })
     });
@@ -266,21 +266,21 @@ describe('Config Parser', () => {
     context('applyConfig', () => {
         afterEach(async () => {
             sinon.restore();
-            cronitor.path = null;
+            monitorio.path = null;
         });
 
         it('should call Monitor.put with array of monitors and rollback: false', async () => {
-            const stub = sinon.stub(cronitor.Monitor, 'put');
-            await cronitor.applyConfig({path: './test/cronitor.yaml'});
+            const stub = sinon.stub(monitorio.Monitor, 'put');
+            await monitorio.applyConfig({path: './test/monitorio.yaml'});
             expect(stub).to.be.calledWith(sinon.match.object, { rollback: false, format: Monitor.requestType.YAML});
         });
 
         it('should raise an exception if no path is provided', async () => {
             try {
-                await cronitor.validateConfig();
+                await monitorio.validateConfig();
                 expect.fail('Should have raised an error');
             } catch (err) {
-                expect(err.message).to.eq('Must include a path to config file e.g. cronitor.applyConfig({path: \'./cronitor.yaml\'})');
+                expect(err.message).to.eq('Must include a path to config file e.g. monitorio.applyConfig({path: \'./monitorio.yaml\'})');
             }
         })
     });
@@ -289,21 +289,21 @@ describe('Config Parser', () => {
     context('generateConfig', () => {
         afterEach(async () => {
             sinon.restore();
-            await fs.unlink('./cronitor-test.yaml');
+            await fs.unlink('./monitorio-test.yaml');
         });
 
         it('should write a YAML file to the location specified', async () => {
-            const stub = sinon.stub(cronitor._api.axios, 'get');
-            const dummyData = await fs.readFile('./test/cronitor.yaml', 'utf8');
+            const stub = sinon.stub(monitorio._api.axios, 'get');
+            const dummyData = await fs.readFile('./test/monitorio.yaml', 'utf8');
             stub.resolves({data: dummyData})
-            const resp = await cronitor.generateConfig({path: './cronitor-test.yaml'});
+            const resp = await monitorio.generateConfig({path: './monitorio-test.yaml'});
 
             expect(stub).to.be.called;
             expect(resp).to.be.true;
 
             // read the config file and check that it is valid YAML
             try {
-                const data = await fs.readFile('./cronitor-test.yaml', 'utf8');
+                const data = await fs.readFile('./monitorio-test.yaml', 'utf8');
                 const config = yaml.load(data);
                 expect(Object.keys(config)).to.include('jobs');
                 expect(Object.keys(config)).to.include('checks');
@@ -314,10 +314,10 @@ describe('Config Parser', () => {
         });
 
         it('should allow a group to be specified', async () => {
-            const stub = sinon.stub(cronitor._api.axios, 'get');
-            const dummyData = await fs.readFile('./test/cronitor.yaml', 'utf8');
+            const stub = sinon.stub(monitorio._api.axios, 'get');
+            const dummyData = await fs.readFile('./test/monitorio.yaml', 'utf8');
             stub.resolves({data: dummyData})
-            const resp = await cronitor.generateConfig({path: './cronitor-test.yaml', group: 'test-group'});
+            const resp = await monitorio.generateConfig({path: './monitorio-test.yaml', group: 'test-group'});
 
             expect(stub).to.be.calledWith('https://monitor.io/api/monitors.yaml?group=test-group');
             expect(resp).to.be.true;
@@ -326,7 +326,7 @@ describe('Config Parser', () => {
 });
 
 describe('Telemetry API', () => {
-    const monitor = new cronitor.Monitor('monitor-key');
+    const monitor = new monitorio.Monitor('monitor-key');
     const validParams = {
         message: 'hello there',
         metrics: {
@@ -340,7 +340,7 @@ describe('Telemetry API', () => {
     };
 
 
-    Object.values(cronitor.Monitor.State).forEach((state) => {
+    Object.values(monitorio.Monitor.State).forEach((state) => {
         context(`Ping ${state.toUpperCase()}`, () => {
 
             afterEach(() => {
@@ -348,14 +348,14 @@ describe('Telemetry API', () => {
             });
 
             it(`calls ${state} correctly`, function(done) {
-                const pingStub = sinon.stub(cronitor._api.axios, 'get');
+                const pingStub = sinon.stub(monitorio._api.axios, 'get');
                 monitor.ping({ state });
                 expect(pingStub).to.be.called;
                 done();
             });
 
             it(`calls ${state} correctly with all params`, function(done) {
-                const pingStub = sinon.stub(cronitor._api.axios, 'get');
+                const pingStub = sinon.stub(monitorio._api.axios, 'get');
                 monitor.ping({ state, ...validParams });
 
                 const params = Object.assign({}, { state, ...validParams });
@@ -373,7 +373,7 @@ describe('Monitor', () => {
     // Every client sets Monitor._api, so the last client of another test file would be used here.
     // That can be a client without an API key, which sends no pings.
     beforeEach(() => {
-        Monitor._api = cronitor._api;
+        Monitor._api = monitorio._api;
     });
 
     afterEach(() => {
@@ -381,11 +381,11 @@ describe('Monitor', () => {
     });
 
     it('should raise an exception when no key is provided', () => {
-        expect(() => { new cronitor.Monitor(); }).to.throw();
+        expect(() => { new monitorio.Monitor(); }).to.throw();
     });
 
     it('should pause', function(done) {
-        const monitor = new cronitor.Monitor('a-key');
+        const monitor = new monitorio.Monitor('a-key');
         const stub = sinon.stub(monitor._api.axios, 'get');
         monitor.pause(1000);
         expect(stub).to.be.calledWith(`${monitor._api.monitorUrl(monitor.key)}/pause/1000`);
@@ -393,7 +393,7 @@ describe('Monitor', () => {
     });
 
     it('should unpause', function(done) {
-        const monitor = new cronitor.Monitor('a-key');
+        const monitor = new monitorio.Monitor('a-key');
         const stub = sinon.stub(monitor._api.axios, 'get');
         monitor.unpause();
         expect(stub).to.be.calledWith(`${monitor._api.monitorUrl(monitor.key)}/pause/0`);
@@ -401,7 +401,7 @@ describe('Monitor', () => {
     });
 
     it('should reset to ok', function(done) {
-        const monitor = new cronitor.Monitor('a-key');
+        const monitor = new monitorio.Monitor('a-key');
         const stub = sinon.stub(monitor._api.axios, 'get');
         monitor.ok();
         expect(stub).to.be.calledWith(`${monitor._api.pingUrl(monitor.key)}`);
@@ -411,9 +411,9 @@ describe('Monitor', () => {
     it('should send pings and envelopes to the ingestUrl host', function() {
         const previousApi = Monitor._api;
         try {
-            const euCronitor = require('../lib/cronitor')('apiKey123', { ingestKey: 'ing_key', ingestUrl: 'eu.cronitor.link/proxy/' });
-            expect(euCronitor._api.pingUrl('a-key')).to.eq('https://eu.cronitor.link/proxy/ping/apiKey123/a-key');
-            expect(euCronitor._transport._credentials().url).to.eq('https://eu.cronitor.link/proxy/e');
+            const euMonitorio = require('../lib/monitorio')('apiKey123', { ingestKey: 'ing_key', ingestUrl: 'eu.cronitor.link/proxy/' });
+            expect(euMonitorio._api.pingUrl('a-key')).to.eq('https://eu.cronitor.link/proxy/ping/apiKey123/a-key');
+            expect(euMonitorio._transport._credentials().url).to.eq('https://eu.cronitor.link/proxy/e');
         } finally {
             Monitor._api = previousApi;
         }
@@ -423,14 +423,14 @@ describe('Monitor', () => {
         const previousApi = Monitor._api;
         process.env.CRONITOR_INGEST_TIMEOUT = '1500';
         try {
-            const Cronitor = require('../lib/cronitor');
-            expect(Cronitor('apiKey123', { timeout: 30000 })._api.ingestTimeout).to.eq(1500);
+            const Monitorio = require('../lib/monitorio');
+            expect(Monitorio('apiKey123', { timeout: 30000 })._api.ingestTimeout).to.eq(1500);
             delete process.env.CRONITOR_INGEST_TIMEOUT;
-            expect(Cronitor('apiKey123', { timeout: 30000 })._api.ingestTimeout).to.eq(5000);
-            expect(Cronitor('apiKey123', { ingestTimeout: 'soon' })._api.ingestTimeout).to.eq(5000);
-            expect(Cronitor('apiKey123', { ingestTimeout: -1 })._api.ingestTimeout).to.eq(5000);
+            expect(Monitorio('apiKey123', { timeout: 30000 })._api.ingestTimeout).to.eq(5000);
+            expect(Monitorio('apiKey123', { ingestTimeout: 'soon' })._api.ingestTimeout).to.eq(5000);
+            expect(Monitorio('apiKey123', { ingestTimeout: -1 })._api.ingestTimeout).to.eq(5000);
 
-            const client = Cronitor('apiKey123', { timeout: 30000, ingestTimeout: 1234 });
+            const client = Monitorio('apiKey123', { timeout: 30000, ingestTimeout: 1234 });
             const monitor = new client.Monitor('a-key');
             const stub = sinon.stub(monitor._api.axios, 'get').resolves({});
             await monitor.ping();
@@ -447,7 +447,7 @@ describe('Monitor', () => {
         const originalError = console.error;
         console.error = (...args) => { lines.push(util.format(...args)); };
         try {
-            const client = require('../lib/cronitor')('secretApiKey');
+            const client = require('../lib/monitorio')('secretApiKey');
             nock('https://ingest.monitor.io').get('/ping/secretApiKey/a-key').query(true).reply(500, '');
             const sent = await new client.Monitor('a-key').ping();
             client._api.ingestHosts.forEach((host) => nock(host).get('/ping/secretApiKey/a-key').query(true)
@@ -461,8 +461,8 @@ describe('Monitor', () => {
         }
 
         expect(lines).to.deep.equal([
-            'Cronitor ping for monitor a-key failed: ERR_BAD_RESPONSE Request failed with status code 500',
-            'Cronitor ping for monitor a-key failed: connect failed for https://monitor.io/ping/<api key>/a-key',
+            'Monitorio ping for monitor a-key failed: ERR_BAD_RESPONSE Request failed with status code 500',
+            'Monitorio ping for monitor a-key failed: connect failed for https://monitor.io/ping/<api key>/a-key',
         ]);
     });
 
@@ -473,8 +473,8 @@ describe('Monitor', () => {
         console.warn = (...args) => { lines.push(args.join(' ')); };
         process.env.CRONITOR_REGION = 'eu';
         try {
-            const withOption = require('../lib/cronitor')('apiKey123', { region: 'eu' });
-            const withEnv = require('../lib/cronitor')('apiKey123');
+            const withOption = require('../lib/monitorio')('apiKey123', { region: 'eu' });
+            const withEnv = require('../lib/monitorio')('apiKey123');
             expect(withOption._api.pingUrl('a-key')).to.eq('https://ingest.monitor.io/ping/apiKey123/a-key');
             expect(withEnv._api.pingUrl('a-key')).to.eq('https://ingest.monitor.io/ping/apiKey123/a-key');
         } finally {
@@ -487,7 +487,7 @@ describe('Monitor', () => {
     });
 
     it('should load monitor data', async function() {
-        const monitor = new cronitor.Monitor('a-key');
+        const monitor = new monitorio.Monitor('a-key');
         const mockResponse = { data: { name: 'Test Monitor', type: 'job' } };
         const stub = sinon.stub(monitor._api.axios, 'get').resolves(mockResponse);
         
@@ -499,7 +499,7 @@ describe('Monitor', () => {
     });
 
     it('should return error response when loadData fails', async function() {
-        const monitor = new cronitor.Monitor('a-key');
+        const monitor = new monitorio.Monitor('a-key');
         const errorResponse = { status: 404, data: { error: 'Not Found' } };
         const stub = sinon.stub(monitor._api.axios, 'get')
             .rejects({ response: errorResponse });
@@ -517,7 +517,7 @@ describe('Event', () => {
 
     beforeEach(() => {
         clock = sinon.useFakeTimers();
-        event = new cronitor.Event('monitor-key');
+        event = new monitorio.Event('monitor-key');
     });
 
     afterEach(() => {
@@ -534,13 +534,13 @@ describe('Event', () => {
 
 
         it('should set intervalSeconds to provided value', () => {
-            event = new cronitor.Event('monitor-key', { intervalSeconds: 30 });
+            event = new monitorio.Event('monitor-key', { intervalSeconds: 30 });
             expect(event.intervalSeconds).to.eq(30);
         });
 
         context('when no key is provided', () => {
             it('should raise an exception if a key is not provided', () => {
-                const fnc = () => { new cronitor.Event(); };
+                const fnc = () => { new monitorio.Event(); };
                 expect(fnc).to.throw('You must initialize Event with a key.');
             });
         });
@@ -645,7 +645,7 @@ describe('axios HTTP', () => {
         const previousEventApi = Event._api;
         nock.disableNetConnect();
         try {
-            const client = require('../lib/cronitor')('apiKey123');
+            const client = require('../lib/monitorio')('apiKey123');
             const monitor = new client.Monitor('monitor-key');
             let seen = null;
 
@@ -690,18 +690,18 @@ describe('axios HTTP', () => {
 
 describe.skip('test wrap cron', () => {
     it('should load the node-cron library and define the wrapper function', () => {
-        cronitor.wraps(require('node-cron'));
+        monitorio.wraps(require('node-cron'));
 
-        cronitor.schedule('everyMinuteJob', '* * * * *', () => {
+        monitorio.schedule('everyMinuteJob', '* * * * *', () => {
             console.log('running node-cron every min');
         });
 
     });
 
     it('should load the NodeCron library and define the wrapper function', () => {
-        cronitor.wraps(require('cron'));
+        monitorio.wraps(require('cron'));
 
-        cronitor.schedule('everyMinuteJob', '* * * * *', () => {
+        monitorio.schedule('everyMinuteJob', '* * * * *', () => {
             console.log('running cron every min');
             return 'i ran for 10 seconds';
         });
@@ -710,22 +710,22 @@ describe.skip('test wrap cron', () => {
 });
 
 describe.skip('functional test YAML API', () => {
-    const cronitor = require('../lib/cronitor')('ADD_YOUR_API_KEY')
+    const monitorio = require('../lib/monitorio')('ADD_YOUR_API_KEY')
 
     it('should read a config file and validate it', async () => {
-        const validated = await cronitor.validateConfig({path: './test/cronitor.yaml'});
+        const validated = await monitorio.validateConfig({path: './test/monitorio.yaml'});
         expect(validated).to.be.true;
     });
 
     it('should read a config file and apply it', async () => {
-        const applied = await cronitor.applyConfig({path: './test/cronitor.yaml'});
+        const applied = await monitorio.applyConfig({path: './test/monitorio.yaml'});
         expect(applied).to.be.true;
 
         // clean up if this runs against prod
-        const config = await cronitor.readConfig({path: './test/cronitor.yaml', output: true});
+        const config = await monitorio.readConfig({path: './test/monitorio.yaml', output: true});
         keys = Object.keys(config).map((k) => Object.keys(config[k])).flat();
         keys.map(async (k) => {
-            const monitor = new cronitor.Monitor(k);
+            const monitor = new monitorio.Monitor(k);
             await monitor.delete()
         });
     });

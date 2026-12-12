@@ -1,12 +1,12 @@
-import Cronitor from '../../lib/cronitor.js';
+import Monitorio from '../../lib/monitorio.js';
 
 // nodejs_compat puts the Worker's variables and secrets in process.env.
-const cronitor = Cronitor();
+const monitorio = Monitorio();
 
 export default {
-    scheduled: cronitor.wrap(async function nightlySync(controller) {
+    scheduled: monitorio.wrap(async function nightlySync(controller) {
         if (controller.cron === '0 0 * * *') throw new Error('sync failed');
-        cronitor.captureMessage('sync is slow', { level: 'warning' });
+        monitorio.captureMessage('sync is slow', { level: 'warning' });
         return 'synced';
     }),
 };

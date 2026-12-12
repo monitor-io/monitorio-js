@@ -1,7 +1,7 @@
 const chai = require('chai');
 const nock = require('nock');
 const sinon = require('sinon');
-const Cronitor = require('../lib/cronitor');
+const Monitorio = require('../lib/monitorio');
 const Monitor = require('../lib/monitor');
 const Event = require('../lib/event');
 const hosts = require('../lib/hosts');
@@ -61,7 +61,7 @@ describe('Ingest hosts', () => {
     it('sends the same ping to the next host when a host does not answer', async () => {
         stubHosts({ [US_SITE]: 200 });
 
-        expect(await ping(Cronitor('api_key'))).to.equal(true);
+        expect(await ping(Monitorio('api_key'))).to.equal(true);
 
         expect(requestedHosts()).to.deep.equal([US, US_LINK, US_SITE]);
         expect(requested[0].request).to.match(/^GET \/ping\/api_key\/a-job\?state=run&stamp=[\d.]+$/);
@@ -72,7 +72,7 @@ describe('Ingest hosts', () => {
     it('does not go to the next host when a host answers with an HTTP error', async () => {
         stubHosts({ [US]: 500, [US_LINK]: 200 });
 
-        expect(await ping(Cronitor('api_key'))).to.equal(false);
+        expect(await ping(Monitorio('api_key'))).to.equal(false);
 
         expect(requestedHosts()).to.deep.equal([US]);
     });
@@ -80,8 +80,8 @@ describe('Ingest hosts', () => {
     it('keeps an EU client on the EU hosts', async () => {
         stubHosts({ [US]: 200, [US_LINK]: 200, [US_SITE]: 200 });
 
-        expect(await ping(Cronitor('api_key', { ingestUrl: EU_LINK }))).to.equal(false);
-        expect(await ping(Cronitor('api_key', { ingestUrl: EU }))).to.equal(false);
+        expect(await ping(Monitorio('api_key', { ingestUrl: EU_LINK }))).to.equal(false);
+        expect(await ping(Monitorio('api_key', { ingestUrl: EU }))).to.equal(false);
 
         expect(requestedHosts()).to.deep.equal([EU, EU_LINK, EU, EU_LINK]);
     });
@@ -90,7 +90,7 @@ describe('Ingest hosts', () => {
         stubHosts({ [US]: 200, [US_LINK]: 200 });
 
         for (const ingestUrl of [PROXY, US_SITE, CRONITOR_IO]) {
-            expect(await ping(Cronitor('api_key', { ingestUrl }))).to.equal(false);
+            expect(await ping(Monitorio('api_key', { ingestUrl }))).to.equal(false);
         }
 
         expect(requestedHosts()).to.deep.equal([PROXY, US_SITE, CRONITOR_IO]);
@@ -98,7 +98,7 @@ describe('Ingest hosts', () => {
 
     it('starts at the host that answered for 5 minutes, and still tries the other hosts', async () => {
         const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
-        const client = Cronitor('api_key');
+        const client = Monitorio('api_key');
         const hostsOfPing = async () => {
             requested = [];
             await ping(client);
@@ -120,7 +120,7 @@ describe('Ingest hosts', () => {
 
     it('sends an error event through the same hosts as a ping', async () => {
         stubHosts();
-        const client = Cronitor({ ingestKey: 'ing_key', breadcrumbs: false });
+        const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false });
 
         client.captureMessage('collector is down');
         await client.flush();

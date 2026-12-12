@@ -6,13 +6,13 @@
   "publishConfig": {
     "access": "public"
   },
-  "main": "lib/cronitor.js",
+  "main": "lib/monitorio.js",
   "types": "index.d.ts",
   "exports": {
     ".": {
       "types": "./index.d.ts",
-      "require": "./lib/cronitor.js",
-      "default": "./lib/cronitor.js"
+      "require": "./lib/monitorio.js",
+      "default": "./lib/monitorio.js"
     },
     "./lib/*.js": "./lib/*.js",
     "./lib/*": "./lib/*.js",
@@ -40,13 +40,12 @@
   },
   "keywords": [
     "monitorio",
-    "cronitor",
     "error tracking",
     "cron jobs",
     "cron monitoring",
     "observability"
   ],
-  "author": "August Flanagan <august@cronitor.io>",
+  "author": "August Flanagan <august@monitor.io>",
   "license": "MIT",
   "dependencies": {
     "axios": "^1.20.0",

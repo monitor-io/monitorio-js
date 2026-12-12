@@ -6,7 +6,7 @@ const path = require('path');
 const util = require('util');
 const zlib = require('zlib');
 const execFile = util.promisify(require('child_process').execFile);
-const Cronitor = require('../lib/cronitor');
+const Monitorio = require('../lib/monitorio');
 const capture = require('../lib/capture');
 const expressIntegration = require('../lib/express');
 
@@ -77,7 +77,7 @@ describe('Express integration', () => {
 
     it('isolates concurrent request scopes, sub-apps, client IP, and trust proxy protocol', async () => {
         const events = collectEvents(2);
-        const client = Cronitor({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false, sendDefaultPii: true });
+        const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false, sendDefaultPii: true });
         const app = express();
         app.set('trust proxy', true);
 
@@ -127,7 +127,7 @@ describe('Express integration', () => {
 
     it('honours trust proxy for user.ip_address, survives client disconnect, and falls back to socket address', async () => {
         const events = collectEvents(3);
-        const client = Cronitor({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false, sendDefaultPii: true });
+        const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false, sendDefaultPii: true });
 
         const untrusted = express();
         untrusted.get('/u', () => { throw new Error('untrusted'); });
@@ -176,7 +176,7 @@ describe('Express integration', () => {
 
     it('captures sync throws and async rejections with route templates while running app error handlers', async () => {
         const events = collectEvents(4);
-        const client = Cronitor({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
+        const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
         const app = express();
         const handledByApp = [];
 
@@ -216,7 +216,7 @@ describe('Express integration', () => {
 
     it('filters sensitive headers, cookies, query params, and nested body fields and bounds body serialization', async () => {
         const events = collectEvents(5);
-        const client = Cronitor({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false, sendDefaultPii: true });
+        const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false, sendDefaultPii: true });
         const app = express();
         app.use(express.json({ limit: '50kb' }));
         app.use(express.urlencoded({ extended: false }));
@@ -367,7 +367,7 @@ describe('Express integration', () => {
         // One failing request with every kind of personal data on it. Returns the event.
         async function failingRequest(clientOptions, handlerOptions, user) {
             const events = collectEvents(1);
-            const client = Cronitor(Object.assign({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false }, clientOptions));
+            const client = Monitorio(Object.assign({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false }, clientOptions));
             const app = express();
             app.use(express.json());
             app.post('/pay', () => {
@@ -587,7 +587,7 @@ describe('Express integration', () => {
 
         it('filters the Referer of a real request, also on a message', async () => {
             const events = collectEvents(2);
-            const client = Cronitor({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
+            const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
             const app = express();
             app.get('/boom', () => { throw new Error('boom with referer'); });
             app.get('/note', (_req, res) => { client.captureMessage('note with referer'); res.end('ok'); });
@@ -645,7 +645,7 @@ describe('Express integration', () => {
         // An error and a message in a request with a query string, a Referer and two more URLs in headers.
         async function requestEvents(clientOptions, handlerOptions) {
             const events = collectEvents(2);
-            const client = Cronitor(Object.assign({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false }, clientOptions));
+            const client = Monitorio(Object.assign({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false }, clientOptions));
             const app = express();
             app.get('/search/:who', (req) => {
                 if (req.query.page === '2') client.captureMessage('searching');
@@ -712,7 +712,7 @@ describe('Express integration', () => {
 
     it('removes the userinfo of an absolute-form request target from request.url', async () => {
         const events = collectEvents(1);
-        const client = Cronitor({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
+        const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
         const app = express();
         app.get('/abs/:id', () => { throw new Error('absolute target'); });
         client.setupExpressErrorHandler(app);
@@ -751,7 +751,7 @@ describe('Express integration', () => {
         const allFiltered = (fields) => Object.keys(fields).reduce((out, k) => Object.assign(out, { [k]: '[Filtered]' }), {});
 
         const events = collectEvents(6);
-        const client = Cronitor({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
+        const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
         const app = express();
         app.use('/parsed', express.urlencoded({ extended: true }));
         app.use('/raw', express.text({ type: 'application/x-www-form-urlencoded' }));
@@ -782,7 +782,7 @@ describe('Express integration', () => {
     });
 
     it('names the capture groups of a RegExp mount in the transaction instead of the IDs they matched', async () => {
-        const client = Cronitor({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
+        const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
         const app = express();
         const boom = (req) => { throw new Error(req.originalUrl); };
         const leaf = () => { const router = express.Router(); router.get('/detail', boom); router.get('/items/:itemId', boom); return router; };
@@ -849,11 +849,11 @@ describe('Express integration', () => {
     it('skips 4xx by default, supports shouldHandleError/requestData, and is a no-op without ingestKey', async () => {
         const untouched = express();
         const origHandle = untouched.handle;
-        Cronitor('api_only').setupExpressErrorHandler(untouched);
+        Monitorio('api_only').setupExpressErrorHandler(untouched);
         expect(untouched.handle).to.equal(origHandle);
 
         const events = collectEvents(2);
-        const client = Cronitor({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
+        const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
         const app = express();
         app.get('/e404', (_req, _res, next) => next(Object.assign(new Error('nope'), { status: 404 })));
         app.get('/e400', (_req, _res, next) => next(Object.assign(new Error('bad'), { statusCode: 400 })));
@@ -885,7 +885,7 @@ describe('Express integration', () => {
 
         // With attachStacktrace off, a message event has no exception entry at all.
         function messageClient() {
-            return Cronitor({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false, attachStacktrace: false });
+            return Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false, attachStacktrace: false });
         }
 
         function expectWarningMessage(event, text) {

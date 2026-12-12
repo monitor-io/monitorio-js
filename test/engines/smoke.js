@@ -47,21 +47,21 @@ function runChild(code) {
 async function main() {
     const collector = await startCollector();
     const options = { ingestKey: INGEST_KEY, ingestUrl: collector.url, release: 'smoke@1' };
-    const cronitor = require('@monitorio/sdk')('api_key', options);
+    const monitorio = require('@monitorio/sdk')('api_key', options);
 
     // A handled error with scope data.
-    cronitor.withScope(() => {
-        cronitor.setTag('node', process.version);
-        cronitor.setUser({ id: 'user-1' });
-        cronitor.addBreadcrumb({ category: 'smoke', message: 'before the error' });
-        assert.strictEqual(typeof cronitor.captureException(new Error('handled error')), 'string');
+    monitorio.withScope(() => {
+        monitorio.setTag('node', process.version);
+        monitorio.setUser({ id: 'user-1' });
+        monitorio.addBreadcrumb({ category: 'smoke', message: 'before the error' });
+        assert.strictEqual(typeof monitorio.captureException(new Error('handled error')), 'string');
     });
-    assert.strictEqual(typeof cronitor.captureMessage('a message', { level: 'warning' }), 'string');
+    assert.strictEqual(typeof monitorio.captureMessage('a message', { level: 'warning' }), 'string');
 
     // A failing job: run and fail pings, and an event linked to the run by its series.
-    const job = cronitor.wrap('smoke-job', async () => { throw new TypeError('job failed'); });
+    const job = monitorio.wrap('smoke-job', async () => { throw new TypeError('job failed'); });
     await job().then(() => assert.fail('the job should reject'), (err) => assert.strictEqual(err.message, 'job failed'));
-    assert.strictEqual(await cronitor.flush(5000), true);
+    assert.strictEqual(await monitorio.flush(5000), true);
 
     const byValue = (value) => collector.events.find((event) => event.exception && event.exception.values[0].value === value);
     const handled = byValue('handled error');
@@ -76,7 +76,7 @@ async function main() {
     const failed = byValue('job failed');
     assert.ok(failed, 'the job error arrived');
     assert.strictEqual(failed.exception.values[0].type, 'TypeError');
-    assert.deepStrictEqual(failed.exception.values[0].mechanism, { type: 'cronitor.wrap', handled: false });
+    assert.deepStrictEqual(failed.exception.values[0].mechanism, { type: 'monitorio.wrap', handled: false });
     assert.deepStrictEqual(collector.pings.map((ping) => ping.state), ['run', 'fail']);
     assert.strictEqual(failed.tags['cronitor.series'], collector.pings[1].series);
 
