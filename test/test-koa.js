@@ -250,15 +250,15 @@ describe('Koa integration', () => {
     });
 
     it('preserves Koa default error logging when no other error listener is registered', async () => {
-        const events = collectEvents(2);
+        const events = collectEvents(3);
         const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
 
         const app = new Koa();
         const defaultLogged = [];
         const origOnError = app.onerror;
-        app.onerror = function (err) {
+        app.onerror = function (err, ctx) {
             if (!this.silent) {
-                defaultLogged.push(err.message);
+                defaultLogged.push(`${err.message}:${ctx && ctx.path}`);
             }
             return origOnError.call(Object.assign(Object.create(this), { silent: true }), err);
         };
@@ -273,17 +273,30 @@ describe('Koa integration', () => {
         customApp.on('error', (err) => { customUserLogged.push(err.message); });
         customApp.use(() => { throw new Error('custom-listener-check'); });
 
+        const laterApp = new Koa();
+        const laterDefaultLogged = [];
+        const laterUserLogged = [];
+        laterApp.onerror = (err, ctx) => { laterDefaultLogged.push(`${err.message}:${ctx && ctx.path}`); };
+        client.setupKoaErrorHandler(laterApp);
+        laterApp.use(() => { throw new Error('later-listener-check'); });
+
         await withKoa(app, async (port) => {
-            expect((await send(port, { path: '/' })).status).to.equal(500);
+            expect((await send(port, { path: '/check' })).status).to.equal(500);
         });
         await withKoa(customApp, async (port) => {
             expect((await send(port, { path: '/' })).status).to.equal(500);
         });
+        await withKoa(laterApp, async (port) => {
+            laterApp.on('error', (err) => { laterUserLogged.push(err.message); });
+            expect((await send(port, { path: '/later' })).status).to.equal(500);
+        });
         await client.flush();
 
-        expect(defaultLogged).to.deep.equal(['default-log-check']);
+        expect(defaultLogged).to.deep.equal(['default-log-check:/check']);
         expect(customDefaultLogged).to.deep.equal([]);
         expect(customUserLogged).to.deep.equal(['custom-listener-check']);
-        expect(events).to.have.lengthOf(2);
+        expect(laterDefaultLogged).to.deep.equal(['later-listener-check:/later']);
+        expect(laterUserLogged).to.deep.equal(['later-listener-check']);
+        expect(events).to.have.lengthOf(3);
     });
 });

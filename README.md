@@ -408,7 +408,7 @@ app.get('/orders/:orderId', () => { throw new Error('order failed'); });
 serve({ fetch: app.fetch, port: 3000 });
 ```
 
-It works alongside a custom `app.onError` registered before or after setup, does not change responses, and skips errors with status 300–499 (such as `HTTPException(400)`) by default. `requestData`, `sendDefaultPii`, and `shouldHandleError` work as described for [Express](#express).
+It works alongside a custom `app.onError` registered before or after setup, does not change responses, and skips errors with status 300–499 (such as `HTTPException(400)`) by default. `requestData`, `sendDefaultPii`, and `shouldHandleError` work as described for [Express](#express); when client IP collection applies (`sendDefaultPii: true`, `requestData.ip: true`, or `ip_address: '{{auto}}'`), the client IP is taken from `X-Forwarded-For` or `X-Real-IP` before falling back to the socket address.
 
 ### Managing Error Apps and Error Groups
 

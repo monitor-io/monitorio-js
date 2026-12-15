@@ -248,7 +248,7 @@ describe('Fastify integration', () => {
     });
 
     it('isolates inject() pre-setup hooks, matches Fastify status filtering, and passes (error, request, reply) to shouldHandleError', async () => {
-        const events = collectEvents(5);
+        const events = collectEvents(9);
         const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
         const app = Fastify({ logger: false });
 
@@ -260,6 +260,9 @@ describe('Fastify integration', () => {
         });
         client.setupFastifyErrorHandler(app);
 
+        app.register(async () => {
+            client.setTag('boot', 'global');
+        });
         app.get('/iso', async (req) => {
             const who = req.headers['x-user'];
             await new Promise((r) => setTimeout(r, who === 'A' ? 30 : 5));
@@ -267,14 +270,21 @@ describe('Fastify integration', () => {
         });
         app.get('/s302', async () => { throw Object.assign(new Error('err-302'), { statusCode: 302 }); });
         app.get('/both', async () => { throw Object.assign(new Error('err-both'), { statusCode: 500, status: 404 }); });
+        app.get('/str404', async () => { throw Object.assign(new Error('err-str404'), { statusCode: '404' }); });
 
         await Promise.all([
             app.inject({ url: '/iso', headers: { 'x-user': 'A' } }),
             app.inject({ url: '/iso', headers: { 'x-user': 'B' } }),
         ]);
+        await app.inject().get('/iso').headers({ 'x-user': 'C' });
+        await Promise.all([
+            app.inject({ url: '/iso', headers: { 'x-user': 'D' } }),
+            app.inject({ url: '/iso', headers: { 'x-user': 'E' } }),
+        ]);
         client.captureMessage('outside-inject');
         expect((await app.inject('/s302')).statusCode).to.equal(500);
         expect((await app.inject('/both')).statusCode).to.equal(500);
+        expect((await app.inject('/str404')).statusCode).to.equal(404);
 
         const filteredApp = Fastify({ logger: false });
         const seenArgs = [];
@@ -289,18 +299,19 @@ describe('Fastify integration', () => {
 
         await client.flush();
 
-        const injA = events.find((e) => e.exception && e.exception.values[0].value === 'inj-A');
-        const injB = events.find((e) => e.exception && e.exception.values[0].value === 'inj-B');
+        const byErr = (msg) => events.find((e) => e.exception && e.exception.values[0].value === msg);
         const outside = events.find((e) => e.message && e.message.formatted === 'outside-inject');
-        expect(injA.user).to.deep.equal({ id: 'A' });
-        expect(injA.tags).to.deep.equal({ who: 'A' });
-        expect(injB.user).to.deep.equal({ id: 'B' });
-        expect(injB.tags).to.deep.equal({ who: 'B' });
+        for (const who of ['A', 'B', 'C', 'D', 'E']) {
+            const ev = byErr(`inj-${who}`);
+            expect(ev.user).to.deep.equal({ id: who });
+            expect(ev.tags).to.deep.equal({ boot: 'global', who });
+        }
         expect(outside).to.not.have.property('user');
-        expect(outside).to.not.have.property('tags');
-        expect(events.find((e) => e.exception && e.exception.values[0].value === 'err-302')).to.exist;
-        expect(events.find((e) => e.exception && e.exception.values[0].value === 'err-both')).to.exist;
-        expect(events.find((e) => e.exception && e.exception.values[0].value === 'ignored-err')).to.be.undefined;
+        expect(outside.tags).to.deep.equal({ boot: 'global' });
+        expect(byErr('err-302')).to.exist;
+        expect(byErr('err-both')).to.exist;
+        expect(byErr('err-str404')).to.be.undefined;
+        expect(byErr('ignored-err')).to.be.undefined;
         expect(seenArgs).to.deep.equal([{ msg: 'ignored-err', url: '/ignored/1', hasReply: true }]);
     });
 });

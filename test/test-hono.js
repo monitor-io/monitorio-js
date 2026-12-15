@@ -226,7 +226,7 @@ describe('Hono integration', () => {
     });
 
     it('handles sub-app onError, bubbling, late setup, non-Error throws, numeric status filter, and filtered body', async () => {
-        const events = collectEvents(8);
+        const events = collectEvents(10);
         const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false, sendDefaultPii: true });
 
         const app = new Hono();
@@ -240,6 +240,11 @@ describe('Hono integration', () => {
         app.get('/str404', () => { throw Object.assign(new Error('str-404'), { status: '404' }); });
         app.get('/obj404', () => { throw { status: 404, message: 'obj-404' }; });
         app.get('/obj500', () => { throw { status: 500, message: 'obj-500' }; });
+        app.get('/user-cause-404', () => { throw new Error('', { cause: { status: 404, body: 'upstream' } }); });
+        app.post('/stalled-body', (c) => {
+            c.req.bodyCache.json = new Promise(() => {});
+            throw new Error('stalled-body-err');
+        });
         app.post('/parsed/:id', async (c) => {
             await c.req.json();
             throw new Error('parsed-body');
@@ -253,6 +258,12 @@ describe('Hono integration', () => {
         expect((await app.request('/str404')).status).to.equal(500);
         await app.request('/obj404').catch(() => null);
         await app.request('/obj500').catch(() => null);
+        expect((await app.request('/user-cause-404')).status).to.equal(500);
+        expect((await app.request('/stalled-body', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: '{"a":1}',
+        })).status).to.equal(500);
         expect((await app.request('/parsed/1', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
@@ -281,7 +292,7 @@ describe('Hono integration', () => {
         client.honoErrorHandler(lateApp);
         expect((await lateApp.request('/late-boom/5')).status).to.equal(500);
 
-        await client.flush();
+        expect(await client.flush(1500)).to.equal(true);
 
         const byMsg = (msg) => events.find((e) => e.exception && e.exception.values[0].value === msg);
         expect(events.filter((e) => e.exception && e.exception.values[0].value === 'sub-own')).to.have.lengthOf(1);
@@ -290,6 +301,10 @@ describe('Hono integration', () => {
         expect(byMsg('str-404')).to.exist;
         expect(byMsg('obj-404')).to.be.undefined;
         expect(byMsg('obj-500')).to.exist;
+        expect(events.find((e) => e.transaction === 'GET /user-cause-404')).to.exist;
+        const stalledEv = byMsg('stalled-body-err');
+        expect(stalledEv).to.exist;
+        expect(stalledEv.request).to.not.have.property('data');
         expect(JSON.parse(byMsg('parsed-body').request.data)).to.deep.equal({ password: '[Filtered]', ok: 1 });
         expect(JSON.parse(byMsg('unparsed-body').request.data)).to.deep.equal({ password: '[Filtered]', ok: 2 });
         expect(byMsg('after-first').transaction).to.equal('GET /late-boom/:id');
