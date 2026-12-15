@@ -130,7 +130,7 @@ describe('Hono integration', () => {
         expect(checkout.request.headers).to.not.have.property('cookie');
         expect(checkout.request.headers).to.not.have.property('x-forwarded-for');
         expect(checkout.tags).to.deep.equal({ layer: 'hono' });
-        expect(checkout.user).to.deep.equal({ id: 'u_1', ip_address: '127.0.0.1' });
+        expect(checkout.user).to.deep.equal({ id: 'u_1', ip_address: '203.0.113.9' });
 
         const hookErr = events.find((e) => e.exception && e.exception.values[0].value === 'middleware exploded');
         expect(hookErr.exception.values[0].mechanism).to.deep.equal({ type: 'auto.http.hono.context_error', handled: false });
@@ -223,5 +223,75 @@ describe('Hono integration', () => {
         const lateEv = events.find((e) => e.message && e.message.formatted === 'after finish');
         expect(lateEv).to.not.have.property('request');
         expect(lateEv).to.not.have.property('transaction');
+    });
+
+    it('handles sub-app onError, bubbling, late setup, non-Error throws, numeric status filter, and filtered body', async () => {
+        const events = collectEvents(8);
+        const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false, sendDefaultPii: true });
+
+        const app = new Hono();
+        client.honoErrorHandler(app);
+        const subOwn = new Hono();
+        subOwn.onError((err, c) => c.text(`sub:${err.message}`, 500));
+        subOwn.get('/orders/:id', () => { throw new Error('sub-own'); });
+        app.route('/sub', subOwn);
+
+        app.get('/sc400', () => { throw Object.assign(new Error('sc-400'), { statusCode: 400 }); });
+        app.get('/str404', () => { throw Object.assign(new Error('str-404'), { status: '404' }); });
+        app.get('/obj404', () => { throw { status: 404, message: 'obj-404' }; });
+        app.get('/obj500', () => { throw { status: 500, message: 'obj-500' }; });
+        app.post('/parsed/:id', async (c) => {
+            await c.req.json();
+            throw new Error('parsed-body');
+        });
+        app.post('/unparsed/:id', () => {
+            throw new Error('unparsed-body');
+        });
+
+        expect((await app.request('/sub/orders/1')).status).to.equal(500);
+        expect((await app.request('/sc400')).status).to.equal(500);
+        expect((await app.request('/str404')).status).to.equal(500);
+        await app.request('/obj404').catch(() => null);
+        await app.request('/obj500').catch(() => null);
+        expect((await app.request('/parsed/1', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ password: 'pw', ok: 1 }),
+        })).status).to.equal(500);
+        expect((await app.request('/unparsed/2', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ password: 'pw2', ok: 2 }),
+        })).status).to.equal(500);
+
+        const parent = new Hono();
+        parent.onError((_err, c) => c.text('main-custom', 503));
+        const subBubble = new Hono();
+        client.honoErrorHandler(subBubble);
+        subBubble.get('/boom', () => { throw new Error('sub-bubble'); });
+        parent.route('/b', subBubble);
+        const bubbleRes = await parent.request('/b/boom');
+        expect(bubbleRes.status).to.equal(503);
+        expect(await bubbleRes.text()).to.equal('main-custom');
+
+        const lateApp = new Hono();
+        lateApp.get('/ok', (c) => c.text('ok'));
+        lateApp.get('/late-boom/:id', () => { throw new Error('after-first'); });
+        expect((await lateApp.request('/ok')).status).to.equal(200);
+        client.honoErrorHandler(lateApp);
+        expect((await lateApp.request('/late-boom/5')).status).to.equal(500);
+
+        await client.flush();
+
+        const byMsg = (msg) => events.find((e) => e.exception && e.exception.values[0].value === msg);
+        expect(events.filter((e) => e.exception && e.exception.values[0].value === 'sub-own')).to.have.lengthOf(1);
+        expect(byMsg('sub-own').transaction).to.equal('GET /sub/orders/:id');
+        expect(byMsg('sc-400')).to.exist;
+        expect(byMsg('str-404')).to.exist;
+        expect(byMsg('obj-404')).to.be.undefined;
+        expect(byMsg('obj-500')).to.exist;
+        expect(JSON.parse(byMsg('parsed-body').request.data)).to.deep.equal({ password: '[Filtered]', ok: 1 });
+        expect(JSON.parse(byMsg('unparsed-body').request.data)).to.deep.equal({ password: '[Filtered]', ok: 2 });
+        expect(byMsg('after-first').transaction).to.equal('GET /late-boom/:id');
     });
 });

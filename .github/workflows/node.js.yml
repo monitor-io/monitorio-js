@@ -261,7 +261,7 @@ jobs:
           npx tsc --noEmit --strict --esModuleInterop --module commonjs --target es2020 consumer.ts
 
   frameworks:
-    # Fastify 4/5, Koa 2, and Hono on Node.
+    # Fastify 4/5, Koa 2/3, and Hono 4/5 on Node.
 
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -285,10 +285,20 @@ jobs:
             pkg: koa
             major: '2'
             test: test/test-koa.js
-          - name: hono
+          - name: koa-3
+            install: koa@3
+            pkg: koa
+            major: '3'
+            test: test/test-koa.js
+          - name: hono-4
+            install: hono@4 @hono/node-server@1
+            pkg: hono
+            major: '4'
+            test: test/test-hono.js
+          - name: hono-5
             install: ''
             pkg: hono
-            major: ''
+            major: '5'
             test: test/test-hono.js
 
     steps:

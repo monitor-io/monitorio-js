@@ -375,7 +375,7 @@ app.get('/orders/:orderId', async () => { throw new Error('order failed'); });
 monitorio.setupFastifyErrorHandler(app);
 ```
 
-It hooks `onRequest` and `onError`, does not change replies or replace a custom `setErrorHandler`, and skips errors answered with a 3xx or 4xx status (`error.statusCode` / `error.status`, else `reply.statusCode`) by default. `requestData`, `sendDefaultPii`, and `shouldHandleError` work as described for [Express](#express).
+It hooks `onRequest` and `onError`, does not change replies or replace a custom `setErrorHandler`, and captures errors Fastify answers with 5xx (`error.statusCode` / `error.status`, else `reply.statusCode`, when in 400–599; otherwise 500) by default. `shouldHandleError(error, request, reply)`, `requestData`, and `sendDefaultPii` work as described for [Express](#express).
 
 ### Koa
 

@@ -234,7 +234,7 @@ monitorioWithConfig.setupExpressErrorHandler(expressLikeApp, {
 const fastifyLikeApp = { addHook: (..._args: any[]) => fastifyLikeApp };
 monitorioWithConfig.setupFastifyErrorHandler(fastifyLikeApp);
 monitorioWithConfig.setupFastifyErrorHandler(fastifyLikeApp, {
-    shouldHandleError: (err, reply) => !err?.statusCode && (!reply || reply.statusCode >= 500),
+    shouldHandleError: (err, req, reply) => !req?.url?.startsWith('/ignored') && !err?.statusCode && (!reply || reply.statusCode >= 500),
     requestData: { headers: true, cookies: false, query: true, body: true, ip: false },
 });
 monitorioWithConfig.setupFastifyErrorHandler(fastifyLikeApp, { requestData: false });

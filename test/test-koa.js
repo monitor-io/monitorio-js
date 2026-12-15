@@ -248,4 +248,42 @@ describe('Koa integration', () => {
         expect(lateEv).to.not.have.property('request');
         expect(lateEv).to.not.have.property('transaction');
     });
+
+    it('preserves Koa default error logging when no other error listener is registered', async () => {
+        const events = collectEvents(2);
+        const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
+
+        const app = new Koa();
+        const defaultLogged = [];
+        const origOnError = app.onerror;
+        app.onerror = function (err) {
+            if (!this.silent) {
+                defaultLogged.push(err.message);
+            }
+            return origOnError.call(Object.assign(Object.create(this), { silent: true }), err);
+        };
+        client.setupKoaErrorHandler(app);
+        app.use(() => { throw new Error('default-log-check'); });
+
+        const customApp = new Koa();
+        const customDefaultLogged = [];
+        const customUserLogged = [];
+        customApp.onerror = (err) => { customDefaultLogged.push(err.message); };
+        client.setupKoaErrorHandler(customApp);
+        customApp.on('error', (err) => { customUserLogged.push(err.message); });
+        customApp.use(() => { throw new Error('custom-listener-check'); });
+
+        await withKoa(app, async (port) => {
+            expect((await send(port, { path: '/' })).status).to.equal(500);
+        });
+        await withKoa(customApp, async (port) => {
+            expect((await send(port, { path: '/' })).status).to.equal(500);
+        });
+        await client.flush();
+
+        expect(defaultLogged).to.deep.equal(['default-log-check']);
+        expect(customDefaultLogged).to.deep.equal([]);
+        expect(customUserLogged).to.deep.equal(['custom-listener-check']);
+        expect(events).to.have.lengthOf(2);
+    });
 });

@@ -332,8 +332,8 @@ declare namespace Monitorio {
     }
 
     interface FastifyErrorHandlerOptions {
-        /** Which errors are sent. Default: skips 3xx and 4xx errors (using error status, else reply status). */
-        shouldHandleError?: (error: any, reply?: any) => boolean;
+        /** Which errors are sent. Default: captures errors answered with 5xx (`error.statusCode` / `error.status`, else `reply.statusCode`, when in 400–599; otherwise 500). */
+        shouldHandleError?: (error: any, request?: any, reply?: any) => boolean;
         /** `false` sends none of the request data. */
         requestData?: ExpressRequestDataOptions | false;
     }

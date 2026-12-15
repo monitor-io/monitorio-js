@@ -246,4 +246,61 @@ describe('Fastify integration', () => {
         expect(lateEv).to.not.have.property('request');
         expect(lateEv).to.not.have.property('transaction');
     });
+
+    it('isolates inject() pre-setup hooks, matches Fastify status filtering, and passes (error, request, reply) to shouldHandleError', async () => {
+        const events = collectEvents(5);
+        const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
+        const app = Fastify({ logger: false });
+
+        app.addHook('onRequest', async (req) => {
+            if (req.headers['x-user']) {
+                client.setUser({ id: req.headers['x-user'] });
+                client.setTag('who', req.headers['x-user']);
+            }
+        });
+        client.setupFastifyErrorHandler(app);
+
+        app.get('/iso', async (req) => {
+            const who = req.headers['x-user'];
+            await new Promise((r) => setTimeout(r, who === 'A' ? 30 : 5));
+            throw new Error(`inj-${who}`);
+        });
+        app.get('/s302', async () => { throw Object.assign(new Error('err-302'), { statusCode: 302 }); });
+        app.get('/both', async () => { throw Object.assign(new Error('err-both'), { statusCode: 500, status: 404 }); });
+
+        await Promise.all([
+            app.inject({ url: '/iso', headers: { 'x-user': 'A' } }),
+            app.inject({ url: '/iso', headers: { 'x-user': 'B' } }),
+        ]);
+        client.captureMessage('outside-inject');
+        expect((await app.inject('/s302')).statusCode).to.equal(500);
+        expect((await app.inject('/both')).statusCode).to.equal(500);
+
+        const filteredApp = Fastify({ logger: false });
+        const seenArgs = [];
+        client.setupFastifyErrorHandler(filteredApp, {
+            shouldHandleError: (error, request, reply) => {
+                seenArgs.push({ msg: error.message, url: request && request.url, hasReply: Boolean(reply && typeof reply.code === 'function') });
+                return !request.url.startsWith('/ignored');
+            },
+        });
+        filteredApp.get('/ignored/1', async () => { throw new Error('ignored-err'); });
+        expect((await filteredApp.inject('/ignored/1')).statusCode).to.equal(500);
+
+        await client.flush();
+
+        const injA = events.find((e) => e.exception && e.exception.values[0].value === 'inj-A');
+        const injB = events.find((e) => e.exception && e.exception.values[0].value === 'inj-B');
+        const outside = events.find((e) => e.message && e.message.formatted === 'outside-inject');
+        expect(injA.user).to.deep.equal({ id: 'A' });
+        expect(injA.tags).to.deep.equal({ who: 'A' });
+        expect(injB.user).to.deep.equal({ id: 'B' });
+        expect(injB.tags).to.deep.equal({ who: 'B' });
+        expect(outside).to.not.have.property('user');
+        expect(outside).to.not.have.property('tags');
+        expect(events.find((e) => e.exception && e.exception.values[0].value === 'err-302')).to.exist;
+        expect(events.find((e) => e.exception && e.exception.values[0].value === 'err-both')).to.exist;
+        expect(events.find((e) => e.exception && e.exception.values[0].value === 'ignored-err')).to.be.undefined;
+        expect(seenArgs).to.deep.equal([{ msg: 'ignored-err', url: '/ignored/1', hasReply: true }]);
+    });
 });
