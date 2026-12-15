@@ -363,6 +363,53 @@ The request data is on events that are captured while the request is open. When 
 
 Express 4 and 5 are supported. Express 5 passes the rejection of an `async` handler, as in the example, to the error handlers. Express 4 does not: there the rejection is unhandled, Monitor.io reports it with the request data, and Node ends the process as it does without Monitor.io. On Express 4, catch the error in the handler and call `next(err)`.
 
+### Fastify
+
+Call `monitorio.setupFastifyErrorHandler(fastify, options)` on a Fastify 4 or 5 instance to attach request data and route transactions to events captured during a request and to report errors that reach Fastify's error handling:
+
+```javascript
+const Fastify = require('fastify');
+const monitorio = require('@monitorio/sdk')({ ingestKey: '<ingest_key>' });
+const app = Fastify();
+app.get('/orders/:orderId', async () => { throw new Error('order failed'); });
+monitorio.setupFastifyErrorHandler(app);
+```
+
+It hooks `onRequest` and `onError`, does not change replies or replace a custom `setErrorHandler`, and skips errors answered with a 3xx or 4xx status (`error.statusCode` / `error.status`, else `reply.statusCode`) by default. `requestData`, `sendDefaultPii`, and `shouldHandleError` work as described for [Express](#express).
+
+### Koa
+
+Call `monitorio.setupKoaErrorHandler(app, options)` on a Koa 2 or 3 app to attach request data and route transactions (from `ctx._matchedRoute` when a router is used) and capture errors emitted on `app.on('error')`:
+
+```javascript
+const Koa = require('koa');
+const Router = require('@koa/router');
+const monitorio = require('@monitorio/sdk')({ ingestKey: '<ingest_key>' });
+const app = new Koa();
+const router = new Router();
+router.get('/orders/:orderId', () => { throw new Error('order failed'); });
+app.use(router.routes());
+monitorio.setupKoaErrorHandler(app);
+```
+
+By default, every error emitted on `app` `'error'` is captured (including `ctx.throw(400)`); pass `shouldHandleError` to filter by status. `requestData` and `sendDefaultPii` work as described for [Express](#express).
+
+### Hono
+
+Call `monitorio.honoErrorHandler(app, options)` on a Hono app running on Node (`@hono/node-server`), before registering routes and middleware, to attach request data and route transactions and capture errors handled by Hono's `onError`:
+
+```javascript
+const { Hono } = require('hono');
+const { serve } = require('@hono/node-server');
+const monitorio = require('@monitorio/sdk')({ ingestKey: '<ingest_key>' });
+const app = new Hono();
+monitorio.honoErrorHandler(app);
+app.get('/orders/:orderId', () => { throw new Error('order failed'); });
+serve({ fetch: app.fetch, port: 3000 });
+```
+
+It works alongside a custom `app.onError` registered before or after setup, does not change responses, and skips errors with status 300–499 (such as `HTTPException(400)`) by default. `requestData`, `sendDefaultPii`, and `shouldHandleError` work as described for [Express](#express).
+
 ### Managing Error Apps and Error Groups
 
 Use `monitorio.ErrorApp` and `monitorio.ErrorGroup` with your REST API key:

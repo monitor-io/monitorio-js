@@ -167,6 +167,21 @@ declare namespace Monitorio {
          * Call once after defining routes and before any custom error handlers.
          */
         setupExpressErrorHandler(app: ExpressLikeApp, options?: ExpressErrorHandlerOptions): void;
+
+        /**
+         * Instrument a Fastify 4 or 5 instance with per-request scope isolation and error capture.
+         */
+        setupFastifyErrorHandler(fastify: FastifyLikeApp, options?: FastifyErrorHandlerOptions): void;
+
+        /**
+         * Instrument a Koa app with per-request scope isolation and error capture.
+         */
+        setupKoaErrorHandler(app: KoaLikeApp, options?: KoaErrorHandlerOptions): void;
+
+        /**
+         * Instrument a Hono app with per-request scope isolation and error capture.
+         */
+        honoErrorHandler(app: HonoLikeApp, options?: HonoErrorHandlerOptions): void;
     }
 
     type CronitorInstance = MonitorioInstance;
@@ -314,6 +329,39 @@ declare namespace Monitorio {
 
     interface ExpressLikeApp {
         use: (...args: any[]) => any;
+    }
+
+    interface FastifyErrorHandlerOptions {
+        /** Which errors are sent. Default: skips 3xx and 4xx errors (using error status, else reply status). */
+        shouldHandleError?: (error: any, reply?: any) => boolean;
+        /** `false` sends none of the request data. */
+        requestData?: ExpressRequestDataOptions | false;
+    }
+
+    interface FastifyLikeApp {
+        addHook: (...args: any[]) => any;
+    }
+
+    interface KoaErrorHandlerOptions {
+        /** Which errors are sent. Default: captures every error emitted on the app `'error'` event. */
+        shouldHandleError?: (error: any) => boolean;
+        /** `false` sends none of the request data. */
+        requestData?: ExpressRequestDataOptions | false;
+    }
+
+    interface KoaLikeApp {
+        on: (...args: any[]) => any;
+    }
+
+    interface HonoErrorHandlerOptions {
+        /** Which errors are sent. Default: skips errors with status 300-499. */
+        shouldHandleError?: (error: any) => boolean;
+        /** `false` sends none of the request data. */
+        requestData?: ExpressRequestDataOptions | false;
+    }
+
+    interface HonoLikeApp {
+        onError: (...args: any[]) => any;
     }
 
     interface CaptureEvent {
