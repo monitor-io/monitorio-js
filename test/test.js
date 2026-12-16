@@ -651,7 +651,7 @@ describe('axios HTTP', () => {
 
             const scope = nock('https://ingest.monitor.io', {
                 reqheaders: {
-                    'user-agent': 'monitorio-js',
+                    'user-agent': require('../lib/ingest').USER_AGENT,
                     authorization: 'Basic ' + Buffer.from('apiKey123:').toString('base64'),
                 },
             }).get('/ping/apiKey123/monitor-key').query(true).reply(function (uri) {
@@ -679,7 +679,7 @@ describe('axios HTTP', () => {
             expect(seen.uri).to.include('host=10-0-0-223');
             expect(seen.uri).to.include('env=production');
             expect(seen.uri).to.match(/[?&]stamp=\d+(\.\d+)?/);
-            expect(seen.headers['user-agent']).to.eq('monitorio-js');
+            expect(seen.headers['user-agent']).to.eq(require('../lib/ingest').USER_AGENT);
             expect(seen.headers.authorization).to.eq('Basic ' + Buffer.from('apiKey123:').toString('base64'));
         } finally {
             Monitor._api = previousMonitorApi;

@@ -101,7 +101,7 @@ describe('Error Tracking', () => {
 
             expect(capturedHeaders['content-type']).to.eq('application/x-sentry-envelope');
             expect(capturedHeaders['content-encoding']).to.eq('gzip');
-            expect(capturedHeaders['user-agent']).to.eq('monitorio-js');
+            expect(capturedHeaders['user-agent']).to.eq(require('../lib/ingest').USER_AGENT);
             expect(capturedHeaders['x-sentry-auth']).to.eq(
                 'Sentry sentry_key=ing_abc123, sentry_version=7, sentry_client=monitorio-js/3.2.1'
             );
