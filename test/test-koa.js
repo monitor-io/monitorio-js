@@ -299,4 +299,37 @@ describe('Koa integration', () => {
         expect(laterUserLogged).to.deep.equal(['later-listener-check']);
         expect(events).to.have.lengthOf(3);
     });
+
+    it('passes ctx to shouldHandleError and joins sibling mountPath prefixes safely', async () => {
+        const events = collectEvents(1);
+        const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false });
+        const app = new Koa();
+        app.silent = true;
+        const seenPaths = [];
+
+        app.use((ctx) => {
+            if (ctx.path === '/ignored') {
+                throw new Error('koa-ignored');
+            }
+            ctx.mountPath = '/api';
+            ctx._matchedRoute = '/api-v2/:id';
+            throw new Error('koa-mount-prefix');
+        });
+        client.setupKoaErrorHandler(app, {
+            shouldHandleError: (_err, ctx) => {
+                seenPaths.push(ctx && ctx.path);
+                return !ctx || ctx.path !== '/ignored';
+            },
+        });
+
+        await withKoa(app, async (port) => {
+            expect((await send(port, { path: '/ignored' })).status).to.equal(500);
+            expect((await send(port, { path: '/api/api-v2/42' })).status).to.equal(500);
+            await client.flush();
+        });
+
+        expect(seenPaths).to.deep.equal(['/ignored', '/api/api-v2/42']);
+        expect(events).to.have.lengthOf(1);
+        expect(events[0].transaction).to.equal('GET /api/api-v2/:id');
+    });
 });

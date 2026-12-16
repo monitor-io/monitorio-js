@@ -70,8 +70,8 @@ describe('Hono integration', () => {
         const app = new Hono();
         const customHandled = [];
 
-        client.honoErrorHandler(app);
-        client.honoErrorHandler(app);
+        client.setupHonoErrorHandler(app);
+        client.setupHonoErrorHandler(app);
 
         app.use(async (c, next) => {
             client.setUser({ id: 'u_1', ip_address: '{{auto}}' });
@@ -146,7 +146,7 @@ describe('Hono integration', () => {
         const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false, sendDefaultPii: true });
         const app = new Hono();
 
-        client.honoErrorHandler(app);
+        client.setupHonoErrorHandler(app);
         app.use(async (c, next) => {
             const who = c.req.header('x-user') || 'anon';
             client.setUser({ id: who, ip_address: '{{auto}}' });
@@ -187,7 +187,7 @@ describe('Hono integration', () => {
     it('skips 300-499 HTTPException by default, supports requestData: false, releases request, and is a no-op without ingestKey', async () => {
         const untouched = new Hono();
         const origOnError = untouched.onError;
-        Monitorio('api_only').honoErrorHandler(untouched);
+        Monitorio('api_only').setupHonoErrorHandler(untouched);
         expect(untouched.onError).to.equal(origOnError);
 
         const events = collectEvents(2);
@@ -195,7 +195,7 @@ describe('Hono integration', () => {
         const app = new Hono();
 
         app.onError((err, c) => c.text(err.message, err.status || 500));
-        client.honoErrorHandler(app, { requestData: false });
+        client.setupHonoErrorHandler(app, { requestData: false });
 
         app.get('/e400', () => {
             throw new HTTPException(400, { message: 'bad input' });
@@ -230,7 +230,7 @@ describe('Hono integration', () => {
         const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false, sendDefaultPii: true });
 
         const app = new Hono();
-        client.honoErrorHandler(app);
+        client.setupHonoErrorHandler(app);
         const subOwn = new Hono();
         subOwn.onError((err, c) => c.text(`sub:${err.message}`, 500));
         subOwn.get('/orders/:id', () => { throw new Error('sub-own'); });
@@ -278,7 +278,7 @@ describe('Hono integration', () => {
         const parent = new Hono();
         parent.onError((_err, c) => c.text('main-custom', 503));
         const subBubble = new Hono();
-        client.honoErrorHandler(subBubble);
+        client.setupHonoErrorHandler(subBubble);
         subBubble.get('/boom', () => { throw new Error('sub-bubble'); });
         parent.route('/b', subBubble);
         const bubbleRes = await parent.request('/b/boom');
@@ -289,7 +289,7 @@ describe('Hono integration', () => {
         lateApp.get('/ok', (c) => c.text('ok'));
         lateApp.get('/late-boom/:id', () => { throw new Error('after-first'); });
         expect((await lateApp.request('/ok')).status).to.equal(200);
-        client.honoErrorHandler(lateApp);
+        client.setupHonoErrorHandler(lateApp);
         expect((await lateApp.request('/late-boom/5')).status).to.equal(500);
 
         expect(await client.flush(1500)).to.equal(true);
@@ -308,5 +308,51 @@ describe('Hono integration', () => {
         expect(JSON.parse(byMsg('parsed-body').request.data)).to.deep.equal({ password: '[Filtered]', ok: 1 });
         expect(JSON.parse(byMsg('unparsed-body').request.data)).to.deep.equal({ password: '[Filtered]', ok: 2 });
         expect(byMsg('after-first').transaction).to.equal('GET /late-boom/:id');
+    });
+
+    it('validates X-Forwarded-For IPs, unwraps non-Error throws without stack frames, and passes context to shouldHandleError', async () => {
+        const events = collectEvents(3);
+        const client = Monitorio({ ingestKey: 'ing_key', breadcrumbs: false, dedupe: false, sendDefaultPii: true });
+        const app = new Hono();
+        const seenContexts = [];
+
+        client.setupHonoErrorHandler(app, {
+            shouldHandleError: (err, c) => {
+                seenContexts.push({ path: c && c.req && c.req.path, status: err && err.status });
+                if (c && c.req && c.req.path === '/ignored') {
+                    return false;
+                }
+                return err.status === undefined || err.status < 300 || err.status >= 500;
+            },
+        });
+        app.get('/xff-invalid', () => { throw new Error('invalid-xff'); });
+        app.get('/xff-ipv6', () => { throw new Error('valid-ipv6'); });
+        app.get('/ignored', () => { throw new Error('ignored-by-context'); });
+        app.get('/no-stack-404', () => { throw { status: 404, message: 'obj-no-stack-404' }; });
+        app.get('/no-stack-500', () => { throw { status: 500, message: 'obj-no-stack-500' }; });
+
+        await withHono(app, async (port) => {
+            await send(port, { path: '/xff-invalid', headers: { 'x-forwarded-for': 'not-an-ip; <script>alert(1)</script>' } });
+            await send(port, { path: '/xff-ipv6', headers: { 'x-forwarded-for': '[2001:db8::1]:443' } });
+            await send(port, { path: '/ignored' });
+
+            const prevLimit = Error.stackTraceLimit;
+            Error.stackTraceLimit = 0;
+            try {
+                await send(port, { path: '/no-stack-404' });
+                await send(port, { path: '/no-stack-500' });
+            } finally {
+                Error.stackTraceLimit = prevLimit;
+            }
+            await client.flush();
+        });
+
+        const byMsg = (msg) => events.find((e) => e.exception && e.exception.values[0].value === msg);
+        expect(byMsg('invalid-xff').user.ip_address).to.equal('127.0.0.1');
+        expect(byMsg('valid-ipv6').user.ip_address).to.equal('2001:db8::1');
+        expect(byMsg('ignored-by-context')).to.be.undefined;
+        expect(byMsg('obj-no-stack-404')).to.be.undefined;
+        expect(byMsg('obj-no-stack-500')).to.exist;
+        expect(seenContexts.some((entry) => entry.path === '/ignored')).to.equal(true);
     });
 });

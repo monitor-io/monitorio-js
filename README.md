@@ -396,19 +396,19 @@ By default, every error emitted on `app` `'error'` is captured (including `ctx.t
 
 ### Hono
 
-Call `monitorio.honoErrorHandler(app, options)` on a Hono app running on Node (`@hono/node-server`), before registering routes and middleware, to attach request data and route transactions and capture errors handled by Hono's `onError`:
+Call `monitorio.setupHonoErrorHandler(app, options)` on the root Hono app running on Node (`@hono/node-server`), before registering routes and middleware, to attach request data and route transactions and capture errors handled by Hono's `onError`:
 
 ```javascript
 const { Hono } = require('hono');
 const { serve } = require('@hono/node-server');
 const monitorio = require('@monitorio/sdk')({ ingestKey: '<ingest_key>' });
 const app = new Hono();
-monitorio.honoErrorHandler(app);
+monitorio.setupHonoErrorHandler(app);
 app.get('/orders/:orderId', () => { throw new Error('order failed'); });
 serve({ fetch: app.fetch, port: 3000 });
 ```
 
-It works alongside a custom `app.onError` registered before or after setup, does not change responses, and skips errors with status 300–499 (such as `HTTPException(400)`) by default. `requestData`, `sendDefaultPii`, and `shouldHandleError` work as described for [Express](#express); when client IP collection applies (`sendDefaultPii: true`, `requestData.ip: true`, or `ip_address: '{{auto}}'`), the client IP is taken from `X-Forwarded-For` or `X-Real-IP` before falling back to the socket address.
+It works alongside a custom `app.onError` registered before or after setup, does not change responses, and skips errors with status 300–499 (such as `HTTPException(400)`) by default. `shouldHandleError(error, c)`, `requestData`, and `sendDefaultPii` work as described for [Express](#express); when client IP collection applies (`sendDefaultPii: true`, `requestData.ip: true`, or `ip_address: '{{auto}}'`), a valid IP from `X-Forwarded-For` or `X-Real-IP` is used before falling back to the socket address.
 
 ### Managing Error Apps and Error Groups
 

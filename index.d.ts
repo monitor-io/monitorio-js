@@ -181,7 +181,7 @@ declare namespace Monitorio {
         /**
          * Instrument a Hono app with per-request scope isolation and error capture.
          */
-        honoErrorHandler(app: HonoLikeApp, options?: HonoErrorHandlerOptions): void;
+        setupHonoErrorHandler(app: HonoLikeApp, options?: HonoErrorHandlerOptions): void;
     }
 
     type CronitorInstance = MonitorioInstance;
@@ -344,7 +344,7 @@ declare namespace Monitorio {
 
     interface KoaErrorHandlerOptions {
         /** Which errors are sent. Default: captures every error emitted on the app `'error'` event. */
-        shouldHandleError?: (error: any) => boolean;
+        shouldHandleError?: (error: any, ctx?: any) => boolean;
         /** `false` sends none of the request data. */
         requestData?: ExpressRequestDataOptions | false;
     }
@@ -355,7 +355,7 @@ declare namespace Monitorio {
 
     interface HonoErrorHandlerOptions {
         /** Which errors are sent. Default: skips errors with status 300-499. */
-        shouldHandleError?: (error: any) => boolean;
+        shouldHandleError?: (error: any, context?: any) => boolean;
         /** `false` sends none of the request data. */
         requestData?: ExpressRequestDataOptions | false;
     }

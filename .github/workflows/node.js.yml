@@ -73,7 +73,7 @@ jobs:
           node -e "
             const Monitorio = require('@monitorio/sdk');
             const client = Monitorio({ ingestKey: 'a'.repeat(32), ingestUrl: 'http://127.0.0.1:9' });
-            for (const name of ['wrap', 'withScope', 'captureException', 'captureMessage', 'flush', 'setupExpressErrorHandler', 'setupFastifyErrorHandler', 'setupKoaErrorHandler', 'honoErrorHandler']) {
+            for (const name of ['wrap', 'withScope', 'captureException', 'captureMessage', 'flush', 'setupExpressErrorHandler', 'setupFastifyErrorHandler', 'setupKoaErrorHandler', 'setupHonoErrorHandler']) {
               if (typeof client[name] !== 'function') throw new Error(name + ' is missing');
             }
             require('@monitorio/sdk/lib/monitor');
