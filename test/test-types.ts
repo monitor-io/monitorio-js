@@ -230,6 +230,31 @@ monitorioWithConfig.setupExpressErrorHandler(expressLikeApp, {
     },
 });
 
+// Test: Fastify, Koa, and Hono error handler setup
+const fastifyLikeApp = { addHook: (..._args: any[]) => fastifyLikeApp };
+monitorioWithConfig.setupFastifyErrorHandler(fastifyLikeApp);
+monitorioWithConfig.setupFastifyErrorHandler(fastifyLikeApp, {
+    shouldHandleError: (err, req, reply) => !req?.url?.startsWith('/ignored') && !err?.statusCode && (!reply || reply.statusCode >= 500),
+    requestData: { headers: true, cookies: false, query: true, body: true, ip: false },
+});
+monitorioWithConfig.setupFastifyErrorHandler(fastifyLikeApp, { requestData: false });
+
+const koaLikeApp = { on: (..._args: any[]) => koaLikeApp, use: (..._args: any[]) => koaLikeApp };
+monitorioWithConfig.setupKoaErrorHandler(koaLikeApp);
+monitorioWithConfig.setupKoaErrorHandler(koaLikeApp, {
+    shouldHandleError: (err, ctx) => (!ctx || ctx.path !== '/ignored') && (!err?.status || err.status >= 500),
+    requestData: { headers: true, cookies: true, query: true, body: true, ip: true },
+});
+monitorioWithConfig.setupKoaErrorHandler(koaLikeApp, { requestData: false });
+
+const honoLikeApp = { onError: (..._args: any[]) => honoLikeApp, use: (..._args: any[]) => honoLikeApp };
+monitorioWithConfig.setupHonoErrorHandler(honoLikeApp);
+monitorioWithConfig.setupHonoErrorHandler(honoLikeApp, {
+    shouldHandleError: (err, c) => (!c || c.req?.path !== '/ignored') && (!err?.status || err.status >= 500),
+    requestData: { headers: true, cookies: false, query: true, body: false, ip: false },
+});
+monitorioWithConfig.setupHonoErrorHandler(honoLikeApp, { requestData: false });
+
 // Test: ErrorApp & ErrorGroup REST API
 (async () => {
     const app: Monitorio.ErrorApp = await monitorio.ErrorApp.create({ name: 'Billing API' });

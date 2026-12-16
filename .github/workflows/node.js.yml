@@ -73,7 +73,7 @@ jobs:
           node -e "
             const Monitorio = require('@monitorio/sdk');
             const client = Monitorio({ ingestKey: 'a'.repeat(32), ingestUrl: 'http://127.0.0.1:9' });
-            for (const name of ['wrap', 'withScope', 'captureException', 'captureMessage', 'flush']) {
+            for (const name of ['wrap', 'withScope', 'captureException', 'captureMessage', 'flush', 'setupExpressErrorHandler', 'setupFastifyErrorHandler', 'setupKoaErrorHandler', 'setupHonoErrorHandler']) {
               if (typeof client[name] !== 'function') throw new Error(name + ' is missing');
             }
             require('@monitorio/sdk/lib/monitor');
@@ -259,3 +259,70 @@ jobs:
           export { app };
           EOF
           npx tsc --noEmit --strict --esModuleInterop --module commonjs --target es2020 consumer.ts
+
+  frameworks:
+    # Fastify 4/5, Koa 2/3, and Hono 4/5 on Node.
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: fastify-4
+            install: fastify@4
+            pkg: fastify
+            major: '4'
+            test: test/test-fastify.js
+          - name: fastify-5
+            install: fastify@5
+            pkg: fastify
+            major: '5'
+            test: test/test-fastify.js
+          - name: koa-2
+            install: koa@2
+            pkg: koa
+            major: '2'
+            test: test/test-koa.js
+          - name: koa-3
+            install: koa@3
+            pkg: koa
+            major: '3'
+            test: test/test-koa.js
+          - name: hono-4
+            install: hono@4 @hono/node-server@1
+            pkg: hono
+            major: '4'
+            test: test/test-hono.js
+          - name: hono-5
+            install: ''
+            pkg: hono
+            major: '5'
+            test: test/test-hono.js
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install ${{ matrix.name }}
+        if: matrix.install != ''
+        run: npm install --no-save ${{ matrix.install }}
+
+      - name: Run ${{ matrix.name }} tests
+        run: |
+          node -e "
+            const version = JSON.parse(require('fs').readFileSync('node_modules/${{ matrix.pkg }}/package.json', 'utf8')).version;
+            if ('${{ matrix.major }}' && version.split('.')[0] !== '${{ matrix.major }}') {
+              throw new Error('the tests would run with ${{ matrix.pkg }} ' + version);
+            }
+            console.log('${{ matrix.pkg }} ' + version);
+          "
+          npx mocha -R spec --ui bdd ${{ matrix.test }}
